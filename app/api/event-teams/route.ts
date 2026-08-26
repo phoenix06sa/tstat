@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { aes, generateDateRange } from '@/lib/aes';
+import { aes, generateDateRange, teamKey, displayCode } from '@/lib/aes';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -19,7 +19,8 @@ async function teamsForDivision(event: string, division: string, dates: string[]
         teams.push({
           teamId: String(t.TeamId),
           teamName: t.TeamName,
-          teamCode: t.TeamCode,
+          teamCode: teamKey(t),
+          displayCode: displayCode(t),
           club: t.Club?.Name || '',
           pool: pool.FullName,
         });

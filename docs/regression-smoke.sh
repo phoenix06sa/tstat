@@ -17,6 +17,8 @@ EVENTS=(
   "AAU 12 Classic CTX  |PTAwMDAwNDUwMjY90|213733|g12ctxjr1ls"
   "USAV 14 USA (Royal) |PTAwMDAwNDIwNjI90|200800|g14askyl1ls"
   "USAV 14 Amer (Roots)|PTAwMDAwNDIwNjI90|200821|g14roots1ls"
+  # High school shape: slug token, negative ids, no team codes (identity is TeamId)
+  "TX Showdown HS Var  |MjAyNl9UZXhhc19TaG93ZG93bg2|-50007|-50179"
 )
 
 for row in "${EVENTS[@]}"; do

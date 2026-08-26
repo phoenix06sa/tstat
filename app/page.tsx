@@ -68,7 +68,9 @@ interface ActiveBracket {
   finishRange: { best: string; worst: string; note: string } | null;
 }
 interface Standing {
-  teamName: string; teamCode: string; isUs: boolean;
+  // teamCode is identity (TeamCode, or TeamId for events without codes);
+  // displayCode is what to print and is empty for those events.
+  teamName: string; teamCode: string; displayCode?: string; isUs: boolean;
   matchesWon: number; matchesLost: number;
   setsWon: number; setsLost: number;
   matchPct: string; finishRank: number | null; overallRank: number | null;
@@ -98,7 +100,17 @@ interface TournamentData {
   buildId?: string;
 }
 interface TeamOption {
-  teamId: string; teamName: string; teamCode: string; club: string; pool: string;
+  teamId: string; teamName: string; teamCode: string; displayCode?: string; club: string; pool: string;
+}
+
+// Compare two team identities (TeamCode, or TeamId for events without codes).
+// Two empty identities are never the same team — otherwise a high school event,
+// where AES leaves every TeamCode blank, highlights every row as "us".
+// Defined locally rather than imported from lib/aes so the client bundle
+// doesn't pull in that module's Buffer-based event-id encoder.
+function sameTeam(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+  return a.toLowerCase() === b.toLowerCase();
 }
 
 function timeAgo(iso: string) {
@@ -317,7 +329,7 @@ function PoolDaysSection({ data, part, onScenario }: {
                 <div className={`font-medium ${s.isUs ? 'text-yellow-300' : 'text-zinc-200'}`}>
                   {s.teamName}
                 </div>
-                <div className="text-zinc-500 text-xs">{s.teamCode}</div>
+                {s.displayCode && <div className="text-zinc-500 text-xs">{s.displayCode}</div>}
                 {s.tiebreaker && (s.matchesWon + s.matchesLost) > 0 && (
                   <div className={`text-xs mt-0.5 ${s.isUs ? 'text-yellow-600' : 'text-zinc-500'}`}>
                     ↑ {s.tiebreaker}
@@ -452,7 +464,7 @@ type View = 'hub' | 'tracker' | 'work' | 'standings' | 'pools' | 'seeds' | 'cour
 
 // Division-wide data (team-agnostic) from /api/division
 interface DivisionPoolStanding {
-  teamName: string; teamCode: string;
+  teamName: string; teamCode: string; displayCode?: string;
   matchesWon: number; matchesLost: number; setsWon: number; setsLost: number;
   finishRank: number | null; finishRankText: string;
 }
@@ -460,10 +472,10 @@ interface DivisionPool {
   name: string; courts: string[]; date: string; order: number;
   complete: boolean; standings: DivisionPoolStanding[];
 }
-interface DivisionSeed { seed: number; teamName: string; teamCode: string; club: string }
+interface DivisionSeed { seed: number; teamName: string; teamCode: string; displayCode?: string; club: string }
 interface DivisionCourt {
   name: string;
-  entries: { poolName: string; date: string; complete: boolean; teams: { teamName: string; teamCode: string }[] }[];
+  entries: { poolName: string; date: string; complete: boolean; teams: { teamName: string; teamCode: string; displayCode?: string }[] }[];
 }
 interface DivisionData {
   event: string; poolPlayComplete: boolean;
@@ -852,20 +864,20 @@ function HomeContent() {
           <span className="text-xs text-zinc-500">{m.matchName}</span>
           <span className="text-xs text-zinc-500">{m.time} {m.court}</span>
         </div>
-        <div className={`flex items-center justify-between py-1 ${m.team1code.toLowerCase() === teamCode ? 'text-yellow-300' : m.hasScores && !m.team1Won ? 'text-zinc-500' : isPending1 ? 'text-zinc-500 italic' : 'text-zinc-200'}`}>
+        <div className={`flex items-center justify-between py-1 ${sameTeam(m.team1code, teamCode) ? 'text-yellow-300' : m.hasScores && !m.team1Won ? 'text-zinc-500' : isPending1 ? 'text-zinc-500 italic' : 'text-zinc-200'}`}>
           <span className="text-sm font-medium">
             {displayTeam1}
           </span>
           {m.hasScores && m.team1Won && <span className="text-xs bg-emerald-900 text-emerald-300 px-2 py-0.5 rounded font-bold">WIN</span>}
-          {m.hasScores && !m.team1Won && m.team1code.toLowerCase() === teamCode && <span className="text-xs bg-red-900 text-red-300 px-2 py-0.5 rounded font-bold">LOST</span>}
+          {m.hasScores && !m.team1Won && sameTeam(m.team1code, teamCode) && <span className="text-xs bg-red-900 text-red-300 px-2 py-0.5 rounded font-bold">LOST</span>}
         </div>
         <div className="border-t border-zinc-700 my-1" />
-        <div className={`flex items-center justify-between py-1 ${m.team2code.toLowerCase() === teamCode ? 'text-yellow-300' : m.hasScores && !m.team2Won ? 'text-zinc-500' : isPending2 ? 'text-zinc-500 italic' : 'text-zinc-200'}`}>
+        <div className={`flex items-center justify-between py-1 ${sameTeam(m.team2code, teamCode) ? 'text-yellow-300' : m.hasScores && !m.team2Won ? 'text-zinc-500' : isPending2 ? 'text-zinc-500 italic' : 'text-zinc-200'}`}>
           <span className="text-sm font-medium">
             {displayTeam2}
           </span>
           {m.hasScores && m.team2Won && <span className="text-xs bg-emerald-900 text-emerald-300 px-2 py-0.5 rounded font-bold">WIN</span>}
-          {m.hasScores && !m.team2Won && m.team2code.toLowerCase() === teamCode && <span className="text-xs bg-red-900 text-red-300 px-2 py-0.5 rounded font-bold">LOST</span>}
+          {m.hasScores && !m.team2Won && sameTeam(m.team2code, teamCode) && <span className="text-xs bg-red-900 text-red-300 px-2 py-0.5 rounded font-bold">LOST</span>}
         </div>
         {m.hasScores && m.sets.length > 0 && (
           <div className="flex gap-2 mt-2 pt-2 border-t border-zinc-700">
@@ -1004,7 +1016,7 @@ function HomeContent() {
                 <optgroup key={pool} label={pool}>
                   {poolTeams.map(t => (
                     <option key={t.teamCode} value={t.teamCode}>
-                      {t.teamName} ({t.teamCode})
+                      {t.teamName}{t.displayCode ? ` (${t.displayCode})` : ''}
                     </option>
                   ))}
                 </optgroup>
@@ -1412,7 +1424,7 @@ function HomeContent() {
 
             {/* Footer */}
             <div className="text-center text-zinc-500 text-xs pb-4 space-y-2">
-              <div>{data.teamCode} · {data.division} · Auto-refreshes every 90s</div>
+              <div>{data.team} · {data.division} · Auto-refreshes every 90s</div>
               <div>Built with Claude Code</div>
             </div>
           </>
@@ -1531,7 +1543,7 @@ function HomeContent() {
                             <tbody>
                               {p.standings.map((s, i) => {
                                 // Highlight the focus team wherever it shows up
-                                const isUs = !!selectedTeam && s.teamCode.toLowerCase() === selectedTeam.toLowerCase();
+                                const isUs = sameTeam(s.teamCode, selectedTeam);
                                 return (
                                   <tr key={i} className={`border-b border-zinc-800 last:border-0 ${isUs ? 'bg-yellow-950/40' : ''}`}>
                                     <td className="pl-3 py-2 w-6 text-center">
@@ -1539,7 +1551,7 @@ function HomeContent() {
                                     </td>
                                     <td className="px-2 py-2">
                                       <div className={isUs ? 'text-yellow-300 font-medium' : 'text-zinc-200'}>{s.teamName}</div>
-                                      <div className="text-zinc-600 text-xs">{s.teamCode}</div>
+                                      {s.displayCode && <div className="text-zinc-600 text-xs">{s.displayCode}</div>}
                                     </td>
                                     <td className={`px-3 py-2 text-right text-xs whitespace-nowrap ${isUs ? 'text-yellow-400' : 'text-zinc-400'}`}>{s.matchesWon}-{s.matchesLost}</td>
                                   </tr>
@@ -1572,7 +1584,7 @@ function HomeContent() {
                     <table className="w-full text-sm">
                       <tbody>
                         {divisionData.seeds.map(s => {
-                          const isUs = !!selectedTeam && s.teamCode.toLowerCase() === selectedTeam.toLowerCase();
+                          const isUs = sameTeam(s.teamCode, selectedTeam);
                           return (
                             <tr key={s.teamCode} className={`border-b border-zinc-800 last:border-0 ${isUs ? 'bg-yellow-950/40' : ''}`}>
                               <td className="pl-3 py-2.5 w-10 text-center">
@@ -1582,7 +1594,7 @@ function HomeContent() {
                                 <div className={isUs ? 'text-yellow-300 font-medium' : 'text-zinc-200 font-medium'}>{s.teamName}</div>
                                 {s.club && <div className="text-zinc-600 text-xs">{s.club}</div>}
                               </td>
-                              <td className="px-3 py-2.5 text-right text-zinc-600 text-xs">{s.teamCode}</td>
+                              <td className="px-3 py-2.5 text-right text-zinc-600 text-xs">{s.displayCode || ''}</td>
                             </tr>
                           );
                         })}

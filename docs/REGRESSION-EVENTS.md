@@ -18,6 +18,29 @@ id is shown for reference (`base64("=" + id.padStart(10,'0') + "=") + "0"`).
 | 7 | AAU Girls Nat'l Champs – Wave 1, 12 Classic | `PTAwMDAwNDUwMjY90` | 45026 | `213733` 12 Classic | `g12ctxjr1ls` | CTX Juniors 12 Mizuno | 131 teams; 3 re-pool rounds → Crossover/Challenge → gemstone Divisions (multi-stage) |
 | 8 | 2026 USAV Girls Junior Nat'l Championship 14-17 | `PTAwMDAwNDIwNjI90` | 42062 | `200800` 14 USA | `g14askyl1ls` | Austin Skyline 14 Royal | **Multi-stage**: re-pool (R1→R2) → Challenge brackets → Gold/Silver/Bronze/Flight divisions. Drove the **Projected Path** win/lose tree, the `resolveFeed` seed-strip fix, pool-day ordering (Thu/Fri/Sat), and the live "prediction hasn't started" state |
 | 9 | 2026 USAV Girls Junior Nat'l Championship 14-17 | `PTAwMDAwNDIwNjI90` | 42062 | `200821` 14 American | `g14roots1ls` | Roots 14-1 Green | Same event, different division. Drove the **live-performance ranking** fix (a 3-0 team was shown 3rd because `FinishRank` is null mid-pool — now ranked by match% → set% → point ratio) |
+| 10 | 2026 Texas Showdown (**high school**) | `MjAyNl9UZXhhc19TaG93ZG93bg2` | -50000 | `-50007` Varsity | `-50179` | Brennan | **High school event shape**: slug event token, negative ids, and **no team codes at all** — every `TeamCode` is `""`. Drove the `teamKey`/`sameTeam` identity fix |
+
+Notes:
+
+## High school events are a different shape
+
+Starting with the 2026 HS season (event #10), AES hosts school tournaments that
+break three assumptions the club events never did:
+
+| | Club event | High school event |
+|---|---|---|
+| Event token | `base64("=" + id.padStart(10,'0') + "=") + "0"` → `PTAwMDAwNDEyNDA90` | base64 of the event *slug* → `MjAyNl9UZXhhc19TaG93ZG93bg2` = `2026_Texas_Showdown` |
+| Ids | positive (`41240`, `195174`) | **negative** (`-50000`, `-50007`, `-50179`) |
+| `TeamCode` | `"g14askyl2ls"` | **`""` for every team** |
+| `Club` | populated | `null` |
+| Match `First/SecondTeamCode` | absent | absent |
+| In the public event directory (`advancedeventsystems.com/api/events`) | yes | **no** — so **name search cannot find these events; you must paste the URL** |
+
+The empty `TeamCode` is the important one: team identity flows through the whole
+app (saved tournaments, `?team=` lookups, "is this row us?" highlighting). Use
+`teamKey()` from `lib/aes.ts` to read an identity (falls back to `TeamId`),
+`displayCode()` to print one, and **`sameTeam()` to compare two — never `===`**,
+because two empty identities must not match.
 
 Notes:
 - Event #7 was logged as event `42505` in the June 17 changelog; the actual URL

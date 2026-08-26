@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { aes, generateDateRange, fmtDate } from '@/lib/aes';
+import { aes, generateDateRange, fmtDate, teamKey, displayCode } from '@/lib/aes';
 import { buildPoolStandings } from '@/lib/tournament/standings';
 
 export const dynamic = 'force-dynamic';
@@ -50,7 +50,7 @@ export async function GET(req: Request) {
   // Re-pool rounds use slot refs ("1st-P1 (1)") which lack the (LOC) group, so
   // this regex only matches genuine starting seeds. Events without seeds (e.g.
   // AAU) simply yield none.
-  const seedByCode = new Map<string, { seed: number; teamName: string; teamCode: string; club: string }>();
+  const seedByCode = new Map<string, { seed: number; teamName: string; teamCode: string; displayCode: string; club: string }>();
 
   for (let i = 0; i < dates.length; i++) {
     const plays = playsByDay[i];
@@ -75,8 +75,9 @@ export async function GET(req: Request) {
         });
         for (const t of teams) {
           const m = (t.TeamText || '').match(/\([A-Za-z]{2,}\)\s*\((\d+)\)\s*$/);
-          if (m && t.TeamCode && !seedByCode.has(t.TeamCode)) {
-            seedByCode.set(t.TeamCode, { seed: parseInt(m[1]), teamName: t.TeamName, teamCode: t.TeamCode, club: t.Club?.Name || '' });
+          const key = teamKey(t);
+          if (m && key && !seedByCode.has(key)) {
+            seedByCode.set(key, { seed: parseInt(m[1]), teamName: t.TeamName, teamCode: key, displayCode: displayCode(t), club: t.Club?.Name || '' });
           }
         }
       } else if (p.PlayType === 1 && !anyBracketScored) {
@@ -91,9 +92,9 @@ export async function GET(req: Request) {
   const seeds = [...seedByCode.values()].sort((a, b) => a.seed - b.seed);
 
   // Court → which pools (and their teams) play there.
-  const courtMap = new Map<string, { poolName: string; date: string; complete: boolean; teams: { teamName: string; teamCode: string }[] }[]>();
+  const courtMap = new Map<string, { poolName: string; date: string; complete: boolean; teams: { teamName: string; teamCode: string; displayCode: string }[] }[]>();
   for (const pool of pools) {
-    const teams = pool.standings.map(s => ({ teamName: s.teamName, teamCode: s.teamCode }));
+    const teams = pool.standings.map(s => ({ teamName: s.teamName, teamCode: s.teamCode, displayCode: s.displayCode }));
     for (const court of pool.courts) {
       if (!courtMap.has(court)) courtMap.set(court, []);
       courtMap.get(court)!.push({ poolName: pool.name, date: pool.date, complete: pool.complete, teams });

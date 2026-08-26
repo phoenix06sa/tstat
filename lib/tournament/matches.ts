@@ -4,6 +4,16 @@
 
 import { fmtTime, fmtDate } from '@/lib/aes';
 
+// A match's opponent identity. Club events carry First/SecondTeamCode on the
+// match; high school events omit those fields entirely and only give ids.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function opponentIdentity(m: any, iFirst: boolean): string {
+  const code = iFirst ? m.SecondTeamCode : m.FirstTeamCode;
+  if (code) return String(code);
+  const id = iFirst ? m.SecondTeamId : m.FirstTeamId;
+  return id === null || id === undefined ? '' : String(id);
+}
+
 export interface SetScore {
   us: number | null;
   them: number | null;
@@ -45,7 +55,7 @@ export function buildMatches(past: any, current: any, teamId: string, playDates:
     if (seenMatchIds.has(matchId)) return;
     seenMatchIds.add(matchId);
     const opponent = iFirst ? m.SecondTeamName : m.FirstTeamName;
-    const opponentCode = iFirst ? m.SecondTeamCode : m.FirstTeamCode;
+    const opponentCode = opponentIdentity(m, iFirst);
     const ourWon = iFirst ? m.FirstTeamWon : m.SecondTeamWon;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const sets = (m.Sets || []).map((s: any) => ({

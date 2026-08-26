@@ -6,7 +6,7 @@
 //   1. Before pool play: parse pool-reference text from bracket leaf nodes
 //   2. After pool play: match actual team names in the bracket tree
 
-import { fmtTime, fmtDate, stripLocationCode, stripAllSuffixes, ordinal, extractAllSources } from '@/lib/aes';
+import { fmtTime, fmtDate, stripLocationCode, stripAllSuffixes, ordinal, extractAllSources, teamKey, sameTeam } from '@/lib/aes';
 import { buildPoolStandings, comparePoolTeams } from './standings';
 import type { DayPlays, BracketEntry, FinishRangeMap } from './types';
 
@@ -318,8 +318,12 @@ export function buildBracketPaths(input: BracketPathsInput): {
       // Could be any of our pool ranks — mark for ALL our possible positions
       return true;
     }
-    // Check actual team name
-    if (text.toLowerCase().includes(teamCode.toLowerCase())) return true;
+    // Check actual team name. The substring test only makes sense for a real
+    // AES team code ("g14askyl2ls"); guard it, because an empty teamCode makes
+    // includes('') true for EVERY bracket reference, and a high school event's
+    // fallback identity is a bare numeric id that could appear incidentally.
+    const isRealCode = /[a-z]/i.test(teamCode);
+    if (isRealCode && text.toLowerCase().includes(teamCode.toLowerCase())) return true;
     const stripped = stripAllSuffixes(text).toLowerCase();
     if (stripped === teamName.toLowerCase()) return true;
     return false;
@@ -570,7 +574,7 @@ export function buildBracketPaths(input: BracketPathsInput): {
   for (let poolRank = 1; poolRank <= poolSize; poolRank++) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const teamAtRank: any = sortedStandings[poolRank - 1];
-    const isUs = teamAtRank?.TeamCode?.toLowerCase() === teamCode.toLowerCase();
+    const isUs = sameTeam(teamKey(teamAtRank), teamCode);
     const poolPlayComplete = teamAtRank?.FinishRank !== null;
     const finishText = `${ordinal(poolRank)} in Pool`;
     const displayTeamName = poolPlayComplete ? (teamAtRank?.TeamName || '') : `${ordinal(poolRank)} place (TBD)`;
@@ -689,7 +693,7 @@ export function buildBracketPaths(input: BracketPathsInput): {
       teamAtRankName: teamAtRank?.TeamName || null,
       teamAtRankWon: teamAtRank?.MatchesWon ?? null,
       teamAtRankLost: teamAtRank?.MatchesLost ?? null,
-      teamAtRankTiebreaker: teamAtRank ? (tiebreakerByCode.get(teamAtRank.TeamCode) ?? null) : null,
+      teamAtRankTiebreaker: teamAtRank ? (tiebreakerByCode.get(teamKey(teamAtRank)) ?? null) : null,
     });
   }
 
@@ -885,7 +889,7 @@ export function buildBracketPaths(input: BracketPathsInput): {
     || (startPoolPlay as { FullName?: string } | undefined)?.FullName || 'Current Pool';
   let currentProjectedRank = 0;
   [...startTeams].sort(comparePoolTeams)
-    .forEach((t, i) => { if (t.TeamCode?.toLowerCase() === teamCode.toLowerCase()) currentProjectedRank = i + 1; });
+    .forEach((t, i) => { if (sameTeam(teamKey(t), teamCode)) currentProjectedRank = i + 1; });
   const projectionRoot = buildPoolNode(poolKey, startName, 0, new Set());
   const projection = projectionRoot.branches.length > 0 ? projectionRoot : null;
 

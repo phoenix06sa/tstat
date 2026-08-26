@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { aes, generateDateRange } from '@/lib/aes';
+import { aes, generateDateRange, teamKey, displayCode } from '@/lib/aes';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -19,8 +19,13 @@ async function tryFetchTeams(event: string, division: string, date: string): Pro
     for (const t of (pool.Teams || [])) {
       teams.push({
         teamId: String(t.TeamId),
+        // Identity, not display: high school events have no TeamCode, so this
+        // falls back to the id. An empty value here made every <option> in
+        // setup share value="" — picking a team left the selection empty and
+        // the tournament silently failed to save.
+        teamCode: teamKey(t),
         teamName: t.TeamName,
-        teamCode: t.TeamCode,
+        displayCode: displayCode(t),
         club: t.Club?.Name || '',
         pool: pool.FullName,
         poolOrder: pool.Order,

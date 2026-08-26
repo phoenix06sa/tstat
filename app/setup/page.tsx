@@ -4,7 +4,10 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 interface TeamOption {
-  teamId: string; teamName: string; teamCode: string; club: string; pool: string;
+  // teamCode is the team's *identity* — its AES TeamCode, or its TeamId for
+  // events (high school) that don't issue codes. displayCode is what we print,
+  // and is empty for those events.
+  teamId: string; teamName: string; teamCode: string; displayCode?: string; club: string; pool: string;
 }
 interface EventResult {
   eventId: string; numericId: number; name: string;
@@ -412,7 +415,7 @@ export default function SetupPage() {
                             className="w-full text-left bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 rounded-lg px-4 py-3 transition-colors"
                           >
                             <div className="text-sm font-medium text-zinc-100">{t.teamName}</div>
-                            <div className="text-xs text-zinc-400 mt-0.5">{t.divisionName} · {t.teamCode}</div>
+                            <div className="text-xs text-zinc-400 mt-0.5">{t.divisionName}{t.displayCode ? ` · ${t.displayCode}` : ''}</div>
                           </button>
                         ))}
                       </div>
@@ -453,7 +456,7 @@ export default function SetupPage() {
                   <option value="">-- Select a team (optional) --</option>
                   {teams.map(t => (
                     <option key={t.teamCode} value={t.teamCode}>
-                      {t.teamName} ({t.teamCode}) - {t.pool}
+                      {t.teamName}{t.displayCode ? ` (${t.displayCode})` : ''}{t.pool ? ` - ${t.pool}` : ''}
                     </option>
                   ))}
                 </select>
@@ -467,9 +470,12 @@ export default function SetupPage() {
                 <div className="text-xs">{teams.length} teams found</div>
               </div>
 
+              {/* Disabled without a team so this can never silently behave like
+                  Skip — that's how a team list with no codes used to fail. */}
               <button
                 onClick={handleSave}
-                className="w-full bg-yellow-600 hover:bg-yellow-500 text-white font-medium py-3 rounded-lg transition-colors"
+                disabled={!selectedTeam}
+                className="w-full bg-yellow-600 hover:bg-yellow-500 disabled:bg-zinc-700 disabled:text-zinc-500 text-white font-medium py-3 rounded-lg transition-colors"
               >
                 Save & Continue
               </button>

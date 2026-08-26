@@ -26,6 +26,35 @@ export async function aes(path: string, revalidate = 60): Promise<any> {
   }
 }
 
+// AES team identity. Club events give every team a TeamCode ("g14askyl2ls"),
+// but high school events leave TeamCode as "" and identify teams by TeamId
+// alone. Everything downstream (saved tournaments, ?team= lookups, "is this
+// us?" checks) keys off this string, so fall back to the id when there's no
+// code. /api/tournament already accepts either form.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function teamKey(t: any): string {
+  if (!t) return '';
+  const code = t.TeamCode ?? t.Code ?? t.teamCode;
+  if (code) return String(code);
+  const id = t.TeamId ?? t.Id ?? t.teamId;
+  return id === null || id === undefined ? '' : String(id);
+}
+
+// The code to actually print in the UI — empty for events that have none, so
+// we never show an internal id like "-50179" as if it were a team code.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function displayCode(t: any): string {
+  return String(t?.TeamCode ?? t?.Code ?? '') || '';
+}
+
+// Compare two team identities. Two empty identities are NEVER the same team:
+// without this guard an event with no team codes makes every team match every
+// other one, so every row highlights as "us".
+export function sameTeam(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+  return String(a).toLowerCase() === String(b).toLowerCase();
+}
+
 // Encode a numeric AES event id into the token the results API expects, e.g.
 // 42465 -> "PTAwMDAwNDI0NjU90". It is base64 of "=<id zero-padded to 10>=",
 // plus a trailing "0" the results router requires (the clean base64 without

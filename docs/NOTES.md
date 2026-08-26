@@ -8,6 +8,18 @@
 > Per-session detail lives in `change_logs/` (newest = current behavior). The
 > callouts below summarize changes that supersede older descriptions in this file.
 
+> **⚠️ August 26, 2026 (high school events):** First HS-season event exposed a
+> different AES shape. See `change_logs/CHANGELOG-2026-08-26.md`. Key points:
+> - **High school events have no `TeamCode`** — it's `""` for every team, and
+>   `Club` is `null`. Team identity now falls back to `TeamId` via `teamKey()`
+>   in `lib/aes.ts`. Print codes with `displayCode()`, and **always compare
+>   identities with `sameTeam()`, never `===`** — two empty codes must not match,
+>   or every row in the division reads as "our team".
+> - **Event tokens can be a base64 slug** (`2026_Texas_Showdown`), not only
+>   `encodeEventId()`'s padded-number form. **Ids can be negative.**
+> - **HS events are absent from the public event directory**, so tournament
+>   *name search* can't find them — the paste-a-URL path is the only way in.
+
 > **⚠️ June 17, 2026 (multi-stage brackets):** Stress-tested on AAU Nationals
 > (131 teams; pool → Crossover/Challenge → gemstone Divisions). See
 > `change_logs/CHANGELOG-2026-06-17.md`. Key points:

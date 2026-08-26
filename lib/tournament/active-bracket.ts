@@ -8,7 +8,7 @@
 // substituting winners until no more changes, so all rounds fill in as the
 // day progresses.
 
-import { fmtTime } from '@/lib/aes';
+import { fmtTime, teamKey, sameTeam } from '@/lib/aes';
 import type { DayPlays, FinishRangeMap } from './types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -44,10 +44,13 @@ function buildBracketViewFromPlay(bracketPlay: any, teamCode: string, bracketFin
     const t2 = m.SecondTeam;
     const t1name = t1?.Name || m.FirstTeamText || 'TBD';
     const t2name = t2?.Name || m.SecondTeamText || 'TBD';
-    const t1code = t1?.Code || '';
-    const t2code = t2?.Code || '';
-    const isUs1 = t1code.toLowerCase() === teamCode.toLowerCase();
-    const isUs2 = t2code.toLowerCase() === teamCode.toLowerCase();
+    // Identity, with an id fallback for events that have no team codes.
+    // sameTeam() refuses to match two empty identities — otherwise every
+    // unslotted "Winner of…" placeholder would read as our team.
+    const t1code = teamKey(t1);
+    const t2code = teamKey(t2);
+    const isUs1 = sameTeam(t1code, teamCode);
+    const isUs2 = sameTeam(t2code, teamCode);
     const teamIsFirst = isUs1;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const sets = (m.Sets || []).map((s: any) => ({

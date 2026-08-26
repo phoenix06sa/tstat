@@ -1,9 +1,14 @@
 // Pool standings with tiebreaker explanations.
 // AES breaks pool ties by: match win % → set win % → point ratio.
 
+import { teamKey, displayCode, sameTeam } from '@/lib/aes';
+
 export interface PoolStanding {
   teamName: string;
+  /** Identity — TeamCode, or TeamId for events (high school) that have no codes. */
   teamCode: string;
+  /** Code to print; empty when the event doesn't use team codes. */
+  displayCode: string;
   isUs: boolean;
   matchesWon: number;
   matchesLost: number;
@@ -57,17 +62,18 @@ export function buildPoolStandings(rawTeams: any[], teamCode: string): PoolStand
     const allSameSetPerc = setPercs.every((v: number | null) => v === setPercs[0]);
     for (const t of group) {
       if (!allSameSetPerc) {
-        tiebreakers[t.TeamCode] = `Tied ${record} on matches, ranked by set % (${t.SetPercent !== null ? (t.SetPercent * 100).toFixed(1) : 'N/A'}%)`;
+        tiebreakers[teamKey(t)] = `Tied ${record} on matches, ranked by set % (${t.SetPercent !== null ? (t.SetPercent * 100).toFixed(1) : 'N/A'}%)`;
       } else {
-        tiebreakers[t.TeamCode] = `Tied ${record} on matches + sets, ranked by point ratio (${t.PointRatio !== null && typeof t.PointRatio === 'number' ? t.PointRatio.toFixed(3) : 'N/A'})`;
+        tiebreakers[teamKey(t)] = `Tied ${record} on matches + sets, ranked by point ratio (${t.PointRatio !== null && typeof t.PointRatio === 'number' ? t.PointRatio.toFixed(3) : 'N/A'})`;
       }
     }
   }
 
   return [...rawTeams].sort(comparePoolTeams).map((t) => ({
     teamName: t.TeamName,
-    teamCode: t.TeamCode,
-    isUs: t.TeamCode?.toLowerCase() === teamCode.toLowerCase(),
+    teamCode: teamKey(t),
+    displayCode: displayCode(t),
+    isUs: sameTeam(teamKey(t), teamCode),
     matchesWon: t.MatchesWon,
     matchesLost: t.MatchesLost,
     setsWon: t.SetsWon,
@@ -78,6 +84,6 @@ export function buildPoolStandings(rawTeams: any[], teamCode: string): PoolStand
     finishRank: t.FinishRank,
     overallRank: t.OverallRank,
     finishRankText: t.FinishRankText,
-    tiebreaker: tiebreakers[t.TeamCode] || null,
+    tiebreaker: tiebreakers[teamKey(t)] || null,
   }));
 }
