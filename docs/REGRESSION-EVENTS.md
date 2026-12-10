@@ -19,6 +19,7 @@ id is shown for reference (`base64("=" + id.padStart(10,'0') + "=") + "0"`).
 | 8 | 2026 USAV Girls Junior Nat'l Championship 14-17 | `PTAwMDAwNDIwNjI90` | 42062 | `200800` 14 USA | `g14askyl1ls` | Austin Skyline 14 Royal | **Multi-stage**: re-pool (R1→R2) → Challenge brackets → Gold/Silver/Bronze/Flight divisions. Drove the **Projected Path** win/lose tree, the `resolveFeed` seed-strip fix, pool-day ordering (Thu/Fri/Sat), and the live "prediction hasn't started" state |
 | 9 | 2026 USAV Girls Junior Nat'l Championship 14-17 | `PTAwMDAwNDIwNjI90` | 42062 | `200821` 14 American | `g14roots1ls` | Roots 14-1 Green | Same event, different division. Drove the **live-performance ranking** fix (a 3-0 team was shown 3rd because `FinishRank` is null mid-pool — now ranked by match% → set% → point ratio) |
 | 10 | 2026 Texas Showdown (**high school**) | `MjAyNl9UZXhhc19TaG93ZG93bg2` | -50000 | `-50007` Varsity | `-50179` | Brennan | **High school event shape**: slug event token, negative ids, and **no team codes at all** — every `TeamCode` is `""`. Drove the `teamKey`/`sameTeam` identity fix |
+| 11 | South Texas Power League #1 | `PTAwMDAwNDY3NDI90` | 46742 | `226668` 16 Girls | `g15ausel1ls` | Austin Select 15-1 | **Color-named pools** (`Red 1`..`White 4`), short-code refs (`1st-R1R1`), pool/bracket name collision (`Red 1`), unfilled `Seed 20` (`TeamName: null`), pre-game `"NaN"` stats, and AES event notes |
 
 Notes:
 

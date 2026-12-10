@@ -158,6 +158,52 @@ test('USAV JNCs 14 USA: multi-stage re-pool + challenge + divisions', () => {
   assert.ok(usFinal, 'Our team should appear in final standings');
 });
 
+test('SLC Showdown 14 Open: 2-team Gold, standalone 5th-place bracket, rank gaps', () => {
+  const res = runPipeline('slc-14open');
+  assert.equal(res.ourPools.length, 2);
+  assert.equal(res.totalTeams, 24);
+  assert.equal(res.finalStandings.length, 22);
+});
+
+test('adidas Lone Star Classic 2 (14 Bid): direct-to-bracket, 123 teams', () => {
+  const res = runPipeline('alsc2-14bid');
+  assert.equal(res.ourPools.length, 2);
+  assert.equal(res.totalTeams, 123);
+  assert.equal(res.finalStandings.length, 123);
+});
+
+test('adidas Lone Star Classic 2 (14s): refinement 5th-place bracket & unscheduled final', () => {
+  const res = runPipeline('alsc2-14s');
+  assert.equal(res.ourPools.length, 2);
+  assert.equal(res.totalTeams, 31);
+  assert.equal(res.finalStandings.length, 31);
+});
+
+test('FAST Pre Nationals 14&U: 16-team live Sunday-bracket rendering', () => {
+  const res = runPipeline('fast-pre-natls-14u');
+  assert.equal(res.ourPools.length, 1);
+  assert.equal(res.totalTeams, 16);
+  assert.equal(res.finalStandings.length, 16);
+  assert.ok(res.activeBracket, 'Active bracket should resolve');
+});
+
+test('AAU Girls Nationals Wave 1 (12 Classic): 131 teams, 3 re-pool rounds -> multi-stage divisions', () => {
+  const res = runPipeline('aau-12classic');
+  assert.equal(res.ourPools.length, 3);
+  assert.equal(res.totalTeams, 131);
+  assert.equal(res.finalStandings.length, 131);
+  assert.ok(res.paths.bracketCards.length > 0);
+});
+
+test('USAV JNCs 14 American (Roots): 48 teams, 2 re-pool rounds', () => {
+  const res = runPipeline('usav-14american');
+  assert.equal(res.ourPools.length, 2);
+  assert.equal(res.totalTeams, 48);
+  assert.equal(res.finalStandings.length, 48);
+  const usFinal = res.finalStandings.find(s => s.isUs);
+  assert.ok(usFinal, 'Roots 14-1 Green should appear in final standings');
+});
+
 test('Texas Showdown High School: negative IDs, empty TeamCode, no false isUs highlights', () => {
   const res = runPipeline('tx-showdown-hs');
   assert.equal(res.ourPools.length, 2);
