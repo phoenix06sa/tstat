@@ -84,13 +84,26 @@ export default function SetupPage() {
     return () => { cancelled = true; clearTimeout(t); };
   }, [query]);
 
-  const parseEventUrl = (url: string) => {
+  // Encode a numeric AES event id (e.g. 46742 from advancedeventsystems.com/events/46742)
+  // into the token the results API expects ("PTAwMDAwNDY3NDI90").
+  const encodeNumericEventId = (numericId: string) =>
+    btoa(`=${numericId.padStart(10, '0')}=`) + '0';
+
+  const parseEventUrl = (url: string): { eventId: string; divisionId?: string } | null => {
     try {
-      const pathParts = new URL(url).pathname.split('/');
+      const pathParts = new URL(url.trim()).pathname.split('/').filter(Boolean);
       const eventIndex = pathParts.indexOf('event');
-      const divisionsIndex = pathParts.indexOf('divisions');
-      if (eventIndex >= 0 && divisionsIndex >= 0 && eventIndex + 1 < pathParts.length && divisionsIndex + 1 < pathParts.length) {
-        return { eventId: pathParts[eventIndex + 1], divisionId: pathParts[divisionsIndex + 1] };
+      if (eventIndex >= 0 && eventIndex + 1 < pathParts.length) {
+        const divisionsIndex = pathParts.indexOf('divisions');
+        const divisionId = divisionsIndex >= 0 && divisionsIndex + 1 < pathParts.length
+          ? pathParts[divisionsIndex + 1]
+          : undefined;
+        return { eventId: pathParts[eventIndex + 1], divisionId };
+      }
+      // Public event page: https://www.advancedeventsystems.com/events/46742
+      const eventsIndex = pathParts.indexOf('events');
+      if (eventsIndex >= 0 && eventsIndex + 1 < pathParts.length && /^\d+$/.test(pathParts[eventsIndex + 1])) {
+        return { eventId: encodeNumericEventId(pathParts[eventsIndex + 1]) };
       }
       return null;
     } catch {
@@ -127,15 +140,28 @@ export default function SetupPage() {
   };
 
   // From the paste-a-URL field
-  const continueFromUrl = () => {
+  const continueFromUrl = async () => {
     const parsed = parseEventUrl(eventUrl);
     if (!parsed) {
-      setError('Invalid URL. Paste a full AES event URL like: https://results.advancedeventsystems.com/event/XXXXX/divisions/YYYYY/overview');
+      setError('Invalid URL. Paste an AES event link like https://www.advancedeventsystems.com/events/46742 or a results URL.');
       return;
     }
-    setEventId(parsed.eventId);
-    setDivisionId(parsed.divisionId);
-    loadTeams(parsed.eventId, parsed.divisionId);
+    if (parsed.divisionId) {
+      setEventId(parsed.eventId);
+      setDivisionId(parsed.divisionId);
+      loadTeams(parsed.eventId, parsed.divisionId);
+      return;
+    }
+    // Event-only URL (no division yet) — fetch divisions and open team search
+    await pickEvent({
+      eventId: parsed.eventId,
+      numericId: 0,
+      name: '',
+      startDate: '',
+      endDate: '',
+      location: '',
+      isPast: false,
+    });
   };
 
   // Load every team across all divisions for the chosen event, so a team can
@@ -190,7 +216,16 @@ export default function SetupPage() {
     try {
       const res = await fetch(`/api/event-info?event=${ev.eventId}`);
       const json = await res.json();
+      if (!res.ok || json.error) {
+        setError(json.error || `Event not found (HTTP ${res.status})`);
+        return;
+      }
+      if (json.name) setEventName(json.name);
       const divs: DivisionOption[] = json.divisions || [];
+      if (divs.length === 0) {
+        setError('No divisions published for this event yet.');
+        return;
+      }
       setDivisions(divs);
       if (divs.length === 1) {
         setDivisionId(divs[0].id);
@@ -401,7 +436,7 @@ export default function SetupPage() {
                   ) : teamQuery.trim().length >= 2 && (() => {
                     const q = teamQuery.trim().toLowerCase();
                     const matches = allTeams
-                      .filter(t => t.teamName.toLowerCase().includes(q) || (t.club || '').toLowerCase().includes(q))
+                      .filter(t => (t.teamName || '').toLowerCase().includes(q) || (t.club || '').toLowerCase().includes(q))
                       .slice(0, 40);
                     if (matches.length === 0) {
                       return <div className="text-zinc-500 text-sm py-2 text-center">No teams match “{teamQuery.trim()}”</div>;

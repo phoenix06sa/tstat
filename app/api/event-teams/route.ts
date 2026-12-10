@@ -16,10 +16,13 @@ async function teamsForDivision(event: string, division: string, dates: string[]
     const teams = [];
     for (const pool of pools) {
       for (const t of (pool.Teams || [])) {
+        // Skip unfilled placeholder slots (e.g. TeamId: null, TeamName: null, TeamText: "Seed 20")
+        const key = teamKey(t);
+        if (!t?.TeamName || !key) continue;
         teams.push({
           teamId: String(t.TeamId),
           teamName: t.TeamName,
-          teamCode: teamKey(t),
+          teamCode: key,
           displayCode: displayCode(t),
           club: t.Club?.Name || '',
           pool: pool.FullName,

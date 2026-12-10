@@ -63,7 +63,7 @@ export function buildMatches(past: any, current: any, teamId: string, playDates:
       them: iFirst ? s.SecondTeamScore : s.FirstTeamScore,
     }));
     const sched = m.ScheduledStartDateTime && !m.ScheduledStartDateTime.startsWith('0001-') ? m.ScheduledStartDateTime : '';
-    const playDay = sched ? '' : (playDates[playName] || '');
+    const playDay = sched ? '' : (playDates[`${playType}:${playName}`] || playDates[playName] || '');
     matches.push({
       matchName: m.MatchFullName,
       time: fmtTime(sched),

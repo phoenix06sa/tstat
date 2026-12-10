@@ -17,13 +17,16 @@ async function tryFetchTeams(event: string, division: string, date: string): Pro
   const teams = [];
   for (const pool of pools) {
     for (const t of (pool.Teams || [])) {
+      // Skip unfilled placeholder slots (e.g. TeamId: null, TeamName: null, TeamText: "Seed 20")
+      const key = teamKey(t);
+      if (!t?.TeamName || !key) continue;
       teams.push({
         teamId: String(t.TeamId),
         // Identity, not display: high school events have no TeamCode, so this
         // falls back to the id. An empty value here made every <option> in
         // setup share value="" — picking a team left the selection empty and
         // the tournament silently failed to save.
-        teamCode: teamKey(t),
+        teamCode: key,
         teamName: t.TeamName,
         displayCode: displayCode(t),
         club: t.Club?.Name || '',

@@ -14,6 +14,12 @@ export interface PoolRef {
   rank: number;
   poolNum: string;
   poolKey: string;
+  poolLabel?: string;
+}
+
+export interface PoolAlias {
+  canonKey: string;
+  label: string;
 }
 
 // Normalize a pool identity to a comparison key that keeps round/group/
@@ -50,7 +56,7 @@ function poolKeyFromRef(text: string): string {
 //   "1st-R3G4P30"            → { rank: 1, poolNum: "30", poolKey: "R3G4P30" }
 //   "1st Place Pool 2"       → { rank: 1, poolNum: "2",  poolKey: "P2" }
 //   "Pool 1 - 1st"           → { rank: 1, poolNum: "1",  poolKey: "P1" }
-export function parsePoolRef(text: string): PoolRef | null {
+export function parsePoolRef(text: string, aliasToPool?: Map<string, PoolAlias>): PoolRef | null {
   const base = (() => {
     // Format: "Nth-R... Pool X (...)" or "Nth-...Pool X..."
     const longMatch = text.match(/^(\d+)(?:st|nd|rd|th)-.*Pool\s+(\d+)/i);
@@ -69,8 +75,29 @@ export function parsePoolRef(text: string): PoolRef | null {
     if (broadMatch) return { rank: parseInt(broadMatch[1]), poolNum: broadMatch[2] };
     return null;
   })();
-  if (!base) return null;
-  return { ...base, poolKey: poolKeyFromRef(text) };
+  if (base) {
+    const rawKey = poolKeyFromRef(text);
+    const alias = aliasToPool?.get(rawKey);
+    return { ...base, poolKey: alias ? alias.canonKey : rawKey };
+  }
+  // Custom / color-named pools (e.g. "Round 1 Red 1" with CompleteShortName
+  // "R1R1") appear in bracket/re-pool slots as "1st-R1R1", "2nd-R1W4", etc.
+  // Only accept when the code matches a real pool's CompleteShortName / key.
+  if (aliasToPool && aliasToPool.size > 0) {
+    const codeMatch = text.match(/^\s*(\d+)(?:st|nd|rd|th)[\s-]+([A-Za-z0-9]+)(?:\s*\(\d+\))?\s*$/i);
+    if (codeMatch) {
+      const alias = aliasToPool.get(normalizePoolKey(codeMatch[2]));
+      if (alias) {
+        return {
+          rank: parseInt(codeMatch[1]),
+          poolNum: alias.label,
+          poolKey: alias.canonKey,
+          poolLabel: alias.label,
+        };
+      }
+    }
+  }
+  return null;
 }
 
 // "Nth Pl/Place" in a bracket name. Used two ways:
@@ -283,6 +310,24 @@ export function buildBracketPaths(input: BracketPathsInput): {
   };
   const poolRankToBracket: Record<string, BracketMapping> = {};
 
+  // Index every pool in the division by both its canonical normalized key
+  // ("R1RED1") and its CompleteShortName ("R1R1"), so non-"Pool N" tournaments
+  // (e.g. Red 1 / White 1 / Blue 1) resolve refs like "1st-R1R1" cleanly.
+  const aliasToPool = new Map<string, PoolAlias>();
+  for (const dayData of allDaysPlays) {
+    for (const p of dayData.plays) {
+      if (p.PlayType !== 0) continue;
+      const canonKey = normalizePoolKey(p.CompleteFullName || p.FullName || '');
+      const label = p.FullName || p.CompleteFullName || '';
+      if (!canonKey) continue;
+      const info: PoolAlias = { canonKey, label };
+      if (!aliasToPool.has(canonKey)) aliasToPool.set(canonKey, info);
+      const shortKey = normalizePoolKey(p.CompleteShortName || '');
+      if (shortKey && !aliasToPool.has(shortKey)) aliasToPool.set(shortKey, info);
+    }
+  }
+  const parseRef = (text: string) => parsePoolRef(text, aliasToPool);
+
   // Build full bracket tree structure for display (round-by-round)
   const bracketTrees: Record<string, { rounds: BracketRound[]; teamCount: number; startTime: string; date: string }> = {};
 
@@ -290,7 +335,7 @@ export function buildBracketPaths(input: BracketPathsInput): {
   const formatTeamDisplay = (text: string): string => {
     if (!text) return 'TBD';
     if (text.startsWith('Winner of') || text.startsWith('Loser of')) return text;
-    const ref = parsePoolRef(text);
+    const ref = parseRef(text);
     if (ref) {
       // Check if pool play is done for this pool — try to resolve to actual team.
       // Match by full pool key (round/group aware) so we resolve against the
@@ -305,7 +350,7 @@ export function buildBracketPaths(input: BracketPathsInput): {
           return team.TeamName;
         }
       }
-      return `${ordinal(ref.rank)} Pool ${ref.poolNum}`;
+      return ref.poolLabel ? `${ordinal(ref.rank)} ${ref.poolLabel}` : `${ordinal(ref.rank)} Pool ${ref.poolNum}`;
     }
     return stripAllSuffixes(text);
   };
@@ -313,7 +358,7 @@ export function buildBracketPaths(input: BracketPathsInput): {
   // Helper: check if a team text references our team or pool position
   const isOurTeamRef = (text: string): boolean => {
     if (!text) return false;
-    const ref = parsePoolRef(text);
+    const ref = parseRef(text);
     if (ref && ref.poolKey === poolKey) {
       // Could be any of our pool ranks — mark for ALL our possible positions
       return true;
@@ -443,8 +488,8 @@ export function buildBracketPaths(input: BracketPathsInput): {
 
     // Parse each team text and map pool references to this bracket
     for (const matchup of allLeafMatchups) {
-      const t1Ref = parsePoolRef(matchup.t1);
-      const t2Ref = parsePoolRef(matchup.t2);
+      const t1Ref = parseRef(matchup.t1);
+      const t2Ref = parseRef(matchup.t2);
 
       // Extract seed from parenthetical suffix: "1st-R1 D1 Pool 1  (1)" → seed 1
       const t1Seed = matchup.t1.match(/\((\d+)\)\s*$/)?.[1];
@@ -456,7 +501,7 @@ export function buildBracketPaths(input: BracketPathsInput): {
           poolRankToBracket[key] = {
             bracketName, court: matchup.court || bracketCourt,
             time: fmtTime(matchup.time) || bracketTime, date: bracketDate,
-            matchups: allLeafMatchups.map(lm => ({ t1: lm.t1, t2: lm.t2, t1Pool: parsePoolRef(lm.t1), t2Pool: parsePoolRef(lm.t2), court: lm.court, time: lm.time })),
+            matchups: allLeafMatchups.map(lm => ({ t1: lm.t1, t2: lm.t2, t1Pool: parseRef(lm.t1), t2Pool: parseRef(lm.t2), court: lm.court, time: lm.time })),
             seed: t1Seed ? parseInt(t1Seed) : null,
             opponentRef: matchup.t2 || null,
           };
@@ -468,7 +513,7 @@ export function buildBracketPaths(input: BracketPathsInput): {
           poolRankToBracket[key] = {
             bracketName, court: matchup.court || bracketCourt,
             time: fmtTime(matchup.time) || bracketTime, date: bracketDate,
-            matchups: allLeafMatchups.map(lm => ({ t1: lm.t1, t2: lm.t2, t1Pool: parsePoolRef(lm.t1), t2Pool: parsePoolRef(lm.t2), court: lm.court, time: lm.time })),
+            matchups: allLeafMatchups.map(lm => ({ t1: lm.t1, t2: lm.t2, t1Pool: parseRef(lm.t1), t2Pool: parseRef(lm.t2), court: lm.court, time: lm.time })),
             seed: t2Seed ? parseInt(t2Seed) : null,
             opponentRef: matchup.t1 || null,
           };
@@ -495,7 +540,7 @@ export function buildBracketPaths(input: BracketPathsInput): {
   const resolveRef = (text: string, srcRound: number | null): string => {
     if (!text) return '';
     if (/^(Winner|Loser) of/i.test(text)) return text;
-    const ref = parsePoolRef(text);
+    const ref = parseRef(text);
     if (!ref) return stripAllSuffixes(text);
     const pool = allDaysPlays.flatMap(d => d.plays)
       .filter((p: { PlayType: number }) => p.PlayType === 0)
@@ -511,12 +556,12 @@ export function buildBracketPaths(input: BracketPathsInput): {
       const team = teams[ref.rank - 1];
       if (team?.FinishRank !== null && team?.FinishRank !== undefined) return team.TeamName;
     }
-    return `${ordinal(ref.rank)} Pool ${ref.poolNum}`;
+    return ref.poolLabel ? `${ordinal(ref.rank)} ${ref.poolLabel}` : `${ordinal(ref.rank)} Pool ${ref.poolNum}`;
   };
 
   type RepoolDest = { poolName: string; court: string; date: string; opponents: string[] };
   const repoolByRank: Record<number, RepoolDest> = {};
-  if (ourRound !== null && ourPoolNum) {
+  if (ourRound !== null) {
     for (const dayData of allDaysPlays) {
       for (const play of dayData.plays) {
         if (play.PlayType !== 0) continue;
@@ -524,12 +569,12 @@ export function buildBracketPaths(input: BracketPathsInput): {
         // Only the immediate next pool round; bare refs in it point to our round
         if (roundFrom(destKey) !== ourRound + 1) continue;
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const slots = (play.Teams || []).map((t: any) => ({ text: t.TeamText || '', ref: parsePoolRef(t.TeamText || '') }));
+        const slots = (play.Teams || []).map((t: any) => ({ text: t.TeamText || '', ref: parseRef(t.TeamText || '') }));
         for (let i = 0; i < slots.length; i++) {
           const s = slots[i];
           if (!s.ref) continue;
           const pointsToUs = s.ref.poolKey === poolKey ||
-            (/^P\d+$/.test(s.ref.poolKey) && s.ref.poolNum === ourPoolNum);
+            (!!ourPoolNum && /^P\d+$/.test(s.ref.poolKey) && s.ref.poolNum === ourPoolNum);
           if (!pointsToUs || repoolByRank[s.ref.rank]) continue;
           repoolByRank[s.ref.rank] = {
             poolName: play.CompleteFullName || play.FullName,
@@ -620,11 +665,14 @@ export function buildBracketPaths(input: BracketPathsInput): {
     let opponentResolved = '';
     if (mappedBracket?.opponentRef) {
       // Parse opponent reference - could be a pool ref or actual team
-      const oppPoolRef = parsePoolRef(mappedBracket.opponentRef);
+      const oppPoolRef = parseRef(mappedBracket.opponentRef);
       if (oppPoolRef) {
         // Find which team is at that pool/rank (if pool play is complete)
         const oppPool = allDaysPlays.flatMap(d => d.plays).filter((p: { PlayType: number }) => p.PlayType === 0)
           .find((p: { CompleteFullName?: string; FullName?: string }) => normalizePoolKey(p.CompleteFullName || p.FullName || '') === oppPoolRef.poolKey);
+        const oppFallback = oppPoolRef.poolLabel
+          ? `${ordinal(oppPoolRef.rank)} in ${oppPoolRef.poolLabel}`
+          : `${ordinal(oppPoolRef.rank)} in Pool ${oppPoolRef.poolNum}`;
         if (oppPool) {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const oppTeams = [...(oppPool.Teams || [])].sort(comparePoolTeams);
@@ -632,10 +680,10 @@ export function buildBracketPaths(input: BracketPathsInput): {
           if (oppTeam?.FinishRank !== null && oppTeam?.FinishRank !== undefined) {
             opponentResolved = oppTeam.TeamName;
           } else {
-            opponentResolved = `${ordinal(oppPoolRef.rank)} in Pool ${oppPoolRef.poolNum}`;
+            opponentResolved = oppFallback;
           }
         } else {
-          opponentResolved = `${ordinal(oppPoolRef.rank)} in Pool ${oppPoolRef.poolNum}`;
+          opponentResolved = oppFallback;
         }
       } else if (!mappedBracket.opponentRef.startsWith('Loser of') && !mappedBracket.opponentRef.startsWith('Winner of')) {
         opponentResolved = stripAllSuffixes(mappedBracket.opponentRef);
@@ -826,7 +874,7 @@ export function buildBracketPaths(input: BracketPathsInput): {
       const destRound = roundFrom(destKey);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       for (const t of ((play as any).Teams || [])) {
-        const ref = parsePoolRef(t.TeamText || '');
+        const ref = parseRef(t.TeamText || '');
         if (!ref) continue;
         // Bare refs ("2nd-P3") carry no round, so resolve to the prior round.
         let srcKey = ref.poolKey;

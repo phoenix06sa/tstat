@@ -23,6 +23,18 @@ export interface PoolStanding {
   tiebreaker: string | null;
 }
 
+// AES sends the literal string "NaN" for SetPercent/PointRatio before a team
+// has played any matches. Coerce finite numbers only so comparisons and display
+// formatting never treat "NaN" as a valid numeric stat.
+function toFiniteNumber(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v === 'string' && v.trim() !== '') {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
 // Rank two pool teams. Use the official FinishRank once it's posted; until then
 // (live pool play) FinishRank is null, so fall back to AES's tiebreaker order:
 // match win % → set win % → point ratio. Without this, live standings/projections
@@ -40,9 +52,9 @@ export function comparePoolTeams(a: any, b: any): number {
     return tot ? t.MatchesWon / tot : 0;
   };
   if (winPct(a) !== winPct(b)) return winPct(b) - winPct(a);
-  const sa = a.SetPercent ?? 0, sb = b.SetPercent ?? 0;
+  const sa = toFiniteNumber(a.SetPercent) ?? 0, sb = toFiniteNumber(b.SetPercent) ?? 0;
   if (sa !== sb) return sb - sa;
-  const pa = a.PointRatio ?? 0, pb = b.PointRatio ?? 0;
+  const pa = toFiniteNumber(a.PointRatio) ?? 0, pb = toFiniteNumber(b.PointRatio) ?? 0;
   if (pa !== pb) return pb - pa;
   return 0;
 }
@@ -57,33 +69,40 @@ export function buildPoolStandings(rawTeams: any[], teamCode: string): PoolStand
   }
   const tiebreakers: Record<string, string> = {};
   for (const [record, group] of Object.entries(matchRecordGroups)) {
-    if (group.length < 2) continue;
-    const setPercs = group.map((t: { SetPercent: number | null }) => t.SetPercent);
+    if (group.length < 2 || record === '0-0') continue;
+    const setPercs = group.map((t: { SetPercent: unknown }) => toFiniteNumber(t.SetPercent));
     const allSameSetPerc = setPercs.every((v: number | null) => v === setPercs[0]);
     for (const t of group) {
+      const k = teamKey(t);
+      if (!k) continue;
+      const sp = toFiniteNumber(t.SetPercent);
+      const pr = toFiniteNumber(t.PointRatio);
       if (!allSameSetPerc) {
-        tiebreakers[teamKey(t)] = `Tied ${record} on matches, ranked by set % (${t.SetPercent !== null ? (t.SetPercent * 100).toFixed(1) : 'N/A'}%)`;
+        tiebreakers[k] = `Tied ${record} on matches, ranked by set % (${sp !== null ? (sp * 100).toFixed(1) : 'N/A'}%)`;
       } else {
-        tiebreakers[teamKey(t)] = `Tied ${record} on matches + sets, ranked by point ratio (${t.PointRatio !== null && typeof t.PointRatio === 'number' ? t.PointRatio.toFixed(3) : 'N/A'})`;
+        tiebreakers[k] = `Tied ${record} on matches + sets, ranked by point ratio (${pr !== null ? pr.toFixed(3) : 'N/A'})`;
       }
     }
   }
 
-  return [...rawTeams].sort(comparePoolTeams).map((t) => ({
-    teamName: t.TeamName,
-    teamCode: teamKey(t),
-    displayCode: displayCode(t),
-    isUs: sameTeam(teamKey(t), teamCode),
-    matchesWon: t.MatchesWon,
-    matchesLost: t.MatchesLost,
-    setsWon: t.SetsWon,
-    setsLost: t.SetsLost,
-    matchPct: t.MatchPercent,
-    setPercent: t.SetPercent,
-    pointRatio: t.PointRatio,
-    finishRank: t.FinishRank,
-    overallRank: t.OverallRank,
-    finishRankText: t.FinishRankText,
-    tiebreaker: tiebreakers[teamKey(t)] || null,
-  }));
+  return [...rawTeams].sort(comparePoolTeams).map((t) => {
+    const k = teamKey(t);
+    return {
+      teamName: t.TeamName || t.TeamText || 'TBD',
+      teamCode: k,
+      displayCode: displayCode(t),
+      isUs: sameTeam(k, teamCode),
+      matchesWon: t.MatchesWon,
+      matchesLost: t.MatchesLost,
+      setsWon: t.SetsWon,
+      setsLost: t.SetsLost,
+      matchPct: t.MatchPercent,
+      setPercent: toFiniteNumber(t.SetPercent),
+      pointRatio: toFiniteNumber(t.PointRatio),
+      finishRank: t.FinishRank,
+      overallRank: t.OverallRank,
+      finishRankText: t.FinishRankText,
+      tiebreaker: (k && tiebreakers[k]) || null,
+    };
+  });
 }

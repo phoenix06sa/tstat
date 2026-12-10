@@ -119,11 +119,16 @@ export async function GET(req: Request) {
     }));
 
     // Map each play name to the day it occurs on — date fallback for
-    // matches AES leaves unscheduled (e.g. a final that follows the semis)
+    // matches AES leaves unscheduled (e.g. a final that follows the semis).
+    // Key by PlayType + FullName so a Saturday pool and Sunday bracket sharing
+    // the same name (e.g. "Red 1") don't collide.
     const playDates: Record<string, string> = {};
     for (const dayData of allDaysPlays) {
       for (const play of dayData.plays) {
-        if (play.FullName && !playDates[play.FullName]) playDates[play.FullName] = dayData.date;
+        if (!play.FullName) continue;
+        const typedKey = `${play.PlayType}:${play.FullName}`;
+        if (!playDates[typedKey]) playDates[typedKey] = dayData.date;
+        if (!playDates[play.FullName]) playDates[play.FullName] = dayData.date;
       }
     }
 

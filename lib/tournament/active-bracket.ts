@@ -234,11 +234,12 @@ export function buildActiveBracket(input: ActiveBracketInput): object | null {
 
   if (!activeBracketPlayName) return null;
 
-  // Find the bracket play data from our allDaysPlays
+  // Find the bracket play data from our allDaysPlays — require PlayType === 1
+  // so a bracket named e.g. "Red 1" never collides with a Day 1 pool "Red 1".
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let bracketPlay: any = null;
   for (const dayData of allDaysPlays) {
-    const found = dayData.plays.find((p: { FullName: string }) => p.FullName === activeBracketPlayName);
+    const found = dayData.plays.find((p: { PlayType: number; FullName: string }) => p.PlayType === 1 && p.FullName === activeBracketPlayName);
     if (found) { bracketPlay = found; break; }
   }
 

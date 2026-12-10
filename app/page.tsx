@@ -1522,11 +1522,14 @@ function HomeContent() {
                   </div>
                 )}
                 {(() => {
-                  // Group pools by round (everything before "Pool N")
+                  // Group pools by round ("Round 1 Pool 1" → "Round 1";
+                  // "Round 1 Red 1" → "Round 1")
                   const groups: Record<string, DivisionPool[]> = {};
                   const order: string[] = [];
                   for (const p of divisionData.pools) {
-                    const g = p.name.replace(/\s*Pool\b.*$/i, '').trim() || 'Pools';
+                    const g = /\bPool\b/i.test(p.name)
+                      ? (p.name.replace(/\s*Pool\b.*$/i, '').trim() || 'Pools')
+                      : (p.name.match(/^(Round\s+\d+(?:\s+Group\s+\d+)?)\b/i)?.[1] || 'Pools');
                     if (!groups[g]) { groups[g] = []; order.push(g); }
                     groups[g].push(p);
                   }
