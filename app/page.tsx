@@ -25,6 +25,12 @@ import {
   WorkView,
 } from '@/components/tracker/DivisionViews';
 
+const VALID_VIEWS = new Set<View>(['hub', 'tracker', 'work', 'standings', 'pools', 'seeds', 'courts']);
+
+function parseViewParam(v: string | null): View {
+  return v && VALID_VIEWS.has(v as View) ? (v as View) : 'hub';
+}
+
 export default function Home() {
   return (
     <Suspense fallback={<div className="min-h-screen bg-zinc-950 flex items-center justify-center text-zinc-400">Loading…</div>}>
@@ -47,7 +53,7 @@ function HomeContent() {
   const [showTournamentSwitcher, setShowTournamentSwitcher] = useState(false);
   const [copied, setCopied] = useState(false);
   const [ready, setReady] = useState(false);
-  const [view, setView] = useState<View>('hub');
+  const [view, setView] = useState<View>(() => parseViewParam(searchParams.get('view')));
   const [divisionData, setDivisionData] = useState<DivisionData | null>(null);
   const [divisionLoading, setDivisionLoading] = useState(false);
   const [courtSched, setCourtSched] = useState<CourtSchedule | null>(null);
@@ -278,25 +284,55 @@ function HomeContent() {
     courtInit.current = false;
   }
 
+  function handleSelectDivisionTeam(code: string) {
+    handleTeamChange(code);
+    openView('tracker');
+  }
+
   function handleReconfigure() {
     router.push('/setup');
   }
 
+  function handleTrackAnotherTeamInEvent() {
+    setShowTournamentSwitcher(false);
+    if (config?.eventId) {
+      const qs = new URLSearchParams({ event: config.eventId });
+      if (config.eventName) qs.set('eventName', config.eventName);
+      router.push(`/setup?${qs.toString()}`);
+    } else {
+      router.push('/setup');
+    }
+  }
+
+  function syncViewUrl(v: View, push: boolean) {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (v === 'hub') url.searchParams.delete('view');
+    else url.searchParams.set('view', v);
+    if (push) window.history.pushState({ trackerView: v }, '', url.toString());
+    else window.history.replaceState({ trackerView: v }, '', url.toString());
+  }
+
   function openView(v: View) {
     setView(v);
-    window.history.pushState({ trackerView: v }, '');
+    syncViewUrl(v, true);
   }
 
   function backToHub() {
     const hasPushed = !!(window.history.state as { trackerView?: View } | null)?.trackerView;
     setView('hub');
-    if (hasPushed) window.history.back();
+    if (hasPushed) {
+      window.history.back();
+    } else {
+      syncViewUrl('hub', false);
+    }
   }
 
   useEffect(() => {
     const onPop = () => {
       const s = window.history.state as { trackerView?: View } | null;
-      setView(s?.trackerView ?? 'hub');
+      const fromUrl = parseViewParam(new URLSearchParams(window.location.search).get('view'));
+      setView(s?.trackerView ?? fromUrl);
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -326,7 +362,13 @@ function HomeContent() {
   function getShareUrl(): string {
     if (!config || !selectedTeam) return '';
     const base = typeof window !== 'undefined' ? window.location.origin : '';
-    return `${base}/?event=${config.eventId}&division=${config.divisionId}&team=${selectedTeam}`;
+    const qs = new URLSearchParams({
+      event: config.eventId,
+      division: config.divisionId,
+      team: selectedTeam,
+    });
+    if (view !== 'hub') qs.set('view', view);
+    return `${base}/?${qs.toString()}`;
   }
 
   const poolGroups: Record<string, TeamOption[]> = {};
@@ -423,11 +465,19 @@ function HomeContent() {
                   </div>
                 );
               })}
+              {config?.eventId && (
+                <button
+                  onClick={handleTrackAnotherTeamInEvent}
+                  className="w-full text-center text-xs text-yellow-300 hover:text-yellow-200 bg-yellow-950/30 py-2 border border-yellow-800/50 rounded-lg"
+                >
+                  + Track another team in this event
+                </button>
+              )}
               <button
                 onClick={handleReconfigure}
                 className="w-full text-center text-xs text-zinc-400 hover:text-zinc-200 py-2 border border-dashed border-zinc-700 rounded-lg"
               >
-                + Add tournament
+                + Add another tournament
               </button>
             </div>
           )}
@@ -559,6 +609,7 @@ function HomeContent() {
             divisionData={divisionData}
             selectedTeam={selectedTeam}
             onOpenView={openView}
+            onSelectTeam={handleSelectDivisionTeam}
           />
         )}
         {view === 'seeds' && (
@@ -566,6 +617,7 @@ function HomeContent() {
             divisionLoading={divisionLoading}
             divisionData={divisionData}
             selectedTeam={selectedTeam}
+            onSelectTeam={handleSelectDivisionTeam}
           />
         )}
         {view === 'courts' && (

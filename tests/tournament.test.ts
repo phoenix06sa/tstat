@@ -10,6 +10,8 @@ import { buildMatches, buildWorkAssignments } from '@/lib/tournament/matches';
 import { buildFinishRanges, buildBracketPaths, normalizePoolKey } from '@/lib/tournament/bracket-paths';
 import { buildActiveBracket, buildAllBracketViews } from '@/lib/tournament/active-bracket';
 import { buildFinalStandings } from '@/lib/tournament/final-standings';
+import { computePoolScenarios } from '@/lib/tournament/scenarios';
+import { buildScheduleIcs, formatScheduleForChat } from '@/lib/tournament/schedule-export';
 import type { BracketEntry, DayPlays } from '@/lib/tournament/types';
 
 const fixturesDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
@@ -213,4 +215,62 @@ test('South Texas Power League #1 (16 Girls): color-named pools, short-code refs
   assert.ok(active, 'buildActiveBracket must find Day 2 Red 1 bracket, not Day 1 Red 1 pool');
   assert.equal(active.bracketName, 'Red 1');
   assert.equal(active.totalMatches, 4);
+});
+
+test('Pool scenario math: pre-pool bounds, 1st eliminated when opponent is 3-0, clinched 2nd', () => {
+  // 4-team pool before play: 3-0 clinches 1st, 0-3 finishes 4th
+  const pre = computePoolScenarios('Round 1 Red 1', [
+    { teamName: 'Us', isUs: true, matchesWon: 0, matchesLost: 0 },
+    { teamName: 'B', isUs: false, matchesWon: 0, matchesLost: 0 },
+    { teamName: 'C', isUs: false, matchesWon: 0, matchesLost: 0 },
+    { teamName: 'D', isUs: false, matchesWon: 0, matchesLost: 0 },
+  ]);
+  assert.equal(pre.rows.length, 4);
+  assert.equal(pre.rows[0].clinched, true);
+  assert.equal(pre.rows[0].bestPlace, 1);
+  assert.equal(pre.rows[0].worstPlace, 1);
+  assert.equal(pre.rows[3].clinched, true);
+  assert.equal(pre.rows[3].bestPlace, 4);
+  assert.equal(pre.rows[3].worstPlace, 4);
+
+  // Mid-pool: Team B already finished 3-0, Team D is 0-2, Us & C are 1-1
+  const mid = computePoolScenarios('Round 1 Red 1', [
+    { teamName: 'B', isUs: false, matchesWon: 3, matchesLost: 0 },
+    { teamName: 'Us', isUs: true, matchesWon: 1, matchesLost: 1 },
+    { teamName: 'C', isUs: false, matchesWon: 1, matchesLost: 1 },
+    { teamName: 'D', isUs: false, matchesWon: 0, matchesLost: 2 },
+  ]);
+  assert.equal(mid.bestReachable, 2);
+  assert.match(mid.statusBanner || '', /1st place is already out of reach/i);
+  const winOut = mid.rows.find(r => r.wins === 2);
+  assert.ok(winOut);
+  assert.equal(winOut.bestPlace, 2);
+  assert.equal(winOut.worstPlace, 2);
+  assert.equal(winOut.clinched, true);
+});
+
+test('Schedule export: chat summary and valid ICS calendar output', () => {
+  const res = runPipeline('stpl1-16g');
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const data: any = {
+    team: 'Austin Select 15-1',
+    teamId: '235003',
+    event: 'South Texas Power League #1',
+    venue: 'Local Venues',
+    division: '16 Girls',
+    poolName: 'Round 1 Red 1',
+    poolCourt: 'VSCB Ct 33',
+    matches: res.matches,
+    workAssignments: res.workAssignments,
+  };
+  const chat = formatScheduleForChat(data, 'https://example.com/?event=PTAwMDAwNDY3NDI90');
+  assert.match(chat, /Austin Select 15-1/);
+  assert.match(chat, /NL Juvenil Menor/);
+  assert.match(chat, /Work \/ Ref/);
+  assert.match(chat, /Live tracker: https:\/\/example\.com/);
+
+  const ics = buildScheduleIcs(data, 'https://example.com/');
+  assert.match(ics, /^BEGIN:VCALENDAR/);
+  assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, 4, '3 matches + 1 work assignment = 4 VEVENTs');
+  assert.match(ics, /END:VCALENDAR\r\n$/);
 });

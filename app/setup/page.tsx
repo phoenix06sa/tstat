@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 
 interface TeamOption {
   // teamCode is the team's *identity* — its AES TeamCode, or its TeamId for
@@ -28,7 +28,17 @@ function fmtRange(start: string, end: string): string {
 }
 
 export default function SetupPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-zinc-950 flex items-center justify-center text-zinc-400">Loading…</div>}>
+      <SetupPageContent />
+    </Suspense>
+  );
+}
+
+function SetupPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const preselectedEventInit = useRef(false);
   const [eventUrl, setEventUrl] = useState('');
   const [eventId, setEventId] = useState('');
   const [divisionId, setDivisionId] = useState('');
@@ -54,15 +64,6 @@ export default function SetupPage() {
   const [allTeams, setAllTeams] = useState<CrossDivisionTeam[]>([]);
   const [loadingAllTeams, setLoadingAllTeams] = useState(false);
   const [teamQuery, setTeamQuery] = useState('');
-
-  // Load existing config (so the URL field is prefilled if reconfiguring)
-  useEffect(() => {
-    const savedEventId = localStorage.getItem('tracker_eventId');
-    const savedDivisionId = localStorage.getItem('tracker_divisionId');
-    if (savedEventId && savedDivisionId) {
-      setEventUrl(`https://results.advancedeventsystems.com/event/${savedEventId}/divisions/${savedDivisionId}/overview`);
-    }
-  }, []);
 
   // Debounced tournament search
   useEffect(() => {
@@ -243,6 +244,32 @@ export default function SetupPage() {
       setLoading(false);
     }
   };
+
+  // Load existing config (so the URL field is prefilled if reconfiguring),
+  // or auto-open team search if launched with ?event=… ("Track another team in this event")
+  useEffect(() => {
+    const paramEvent = searchParams.get('event');
+    const paramName = searchParams.get('eventName') || '';
+    if (paramEvent && !preselectedEventInit.current) {
+      preselectedEventInit.current = true;
+      void pickEvent({
+        eventId: paramEvent,
+        numericId: 0,
+        name: paramName,
+        startDate: '',
+        endDate: '',
+        location: '',
+        isPast: false,
+      });
+      return;
+    }
+    const savedEventId = localStorage.getItem('tracker_eventId');
+    const savedDivisionId = localStorage.getItem('tracker_divisionId');
+    if (savedEventId && savedDivisionId) {
+      setEventUrl(`https://results.advancedeventsystems.com/event/${savedEventId}/divisions/${savedDivisionId}/overview`);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   const handleSave = () => {
     localStorage.removeItem('tracker_defaultTeam');

@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import type {
   CourtMatch,
   CourtSchedule,
@@ -36,6 +37,7 @@ export function WorkView({ data }: { data: TournamentData }) {
 }
 
 export function StandingsView({ data }: { data: TournamentData }) {
+  const [filter, setFilter] = useState('');
   if (!data.finalStandings || data.finalStandings.length === 0) {
     return (
       <div className="bg-zinc-900 rounded-xl border border-zinc-700 p-8 text-center">
@@ -45,9 +47,23 @@ export function StandingsView({ data }: { data: TournamentData }) {
       </div>
     );
   }
+  const q = filter.trim().toLowerCase();
+  const rows = q
+    ? data.finalStandings.filter(s => s.teamName.toLowerCase().includes(q) || s.bracket.toLowerCase().includes(q))
+    : data.finalStandings;
+
   return (
-    <div>
-      <div className="text-xs text-zinc-400 uppercase tracking-widest mb-3 px-1">Final Standings</div>
+    <div className="space-y-3">
+      <div className="text-xs text-zinc-400 uppercase tracking-widest px-1">Final Standings</div>
+      {data.finalStandings.length > 16 && (
+        <input
+          type="text"
+          value={filter}
+          onChange={e => setFilter(e.target.value)}
+          placeholder="Filter by team or bracket…"
+          className="w-full bg-zinc-900 border border-zinc-700 text-zinc-100 text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-yellow-500 placeholder-zinc-500"
+        />
+      )}
       <div className="bg-zinc-900 rounded-xl border border-zinc-700 overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
@@ -58,7 +74,7 @@ export function StandingsView({ data }: { data: TournamentData }) {
             </tr>
           </thead>
           <tbody>
-            {data.finalStandings.map((s, i) => (
+            {rows.map((s, i) => (
               <tr key={i} className={`border-b border-zinc-700 last:border-0 ${s.isUs ? 'bg-yellow-950/40' : ''}`}>
                 <td className="text-center px-3 py-2.5">
                   <span className={`text-xs font-bold font-mono ${
@@ -92,20 +108,33 @@ export function DivisionPoolsView({
   divisionData,
   selectedTeam,
   onOpenView,
+  onSelectTeam,
 }: {
   divisionLoading: boolean;
   divisionData: DivisionData | null;
   selectedTeam: string;
   onOpenView: (v: View) => void;
+  onSelectTeam: (teamCode: string) => void;
 }) {
+  const [filter, setFilter] = useState('');
   if (divisionLoading && !divisionData) {
     return <div className="flex items-center justify-center py-20 text-zinc-400">Loading division pools…</div>;
   }
   if (!divisionData) return null;
 
+  const q = filter.trim().toLowerCase();
+  const visiblePools = q
+    ? divisionData.pools.filter(
+        p =>
+          p.name.toLowerCase().includes(q) ||
+          p.courts.some(c => c.toLowerCase().includes(q)) ||
+          p.standings.some(s => (s.teamName || '').toLowerCase().includes(q))
+      )
+    : divisionData.pools;
+
   const groups: Record<string, DivisionPool[]> = {};
   const order: string[] = [];
-  for (const p of divisionData.pools) {
+  for (const p of visiblePools) {
     const g = /\bPool\b/i.test(p.name)
       ? (p.name.replace(/\s*Pool\b.*$/i, '').trim() || 'Pools')
       : (p.name.match(/^(Round\s+\d+(?:\s+Group\s+\d+)?)\b/i)?.[1] || 'Pools');
@@ -114,7 +143,7 @@ export function DivisionPoolsView({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {divisionData.poolPlayComplete && (
         <div className="bg-zinc-900 rounded-xl border border-emerald-800/60 p-5 text-center">
           <div className="text-3xl mb-2">✅</div>
@@ -122,6 +151,21 @@ export function DivisionPoolsView({
           <div className="text-zinc-400 text-sm">
             Head to <button onClick={() => onOpenView('tracker')} className="text-yellow-400 underline">Live Tracker</button> and pick a team to follow bracket play.
           </div>
+        </div>
+      )}
+      {divisionData.pools.length > 4 && (
+        <input
+          type="text"
+          value={filter}
+          onChange={e => setFilter(e.target.value)}
+          placeholder="Search team, pool, or court…"
+          className="w-full bg-zinc-900 border border-zinc-700 text-zinc-100 text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-yellow-500 placeholder-zinc-500"
+        />
+      )}
+      <div className="text-xs text-zinc-500 px-1">Tap any team to open their tracker</div>
+      {order.length === 0 && (
+        <div className="bg-zinc-900 rounded-xl border border-zinc-700 p-6 text-center text-zinc-400 text-sm">
+          No pools match “{filter.trim()}”.
         </div>
       )}
       {order.map(g => (
@@ -137,8 +181,13 @@ export function DivisionPoolsView({
                 <tbody>
                   {p.standings.map((s, i) => {
                     const isUs = sameTeam(s.teamCode, selectedTeam);
+                    const clickable = !!s.teamCode;
                     return (
-                      <tr key={i} className={`border-b border-zinc-800 last:border-0 ${isUs ? 'bg-yellow-950/40' : ''}`}>
+                      <tr
+                        key={i}
+                        onClick={() => clickable && onSelectTeam(s.teamCode)}
+                        className={`border-b border-zinc-800 last:border-0 ${isUs ? 'bg-yellow-950/40' : ''} ${clickable ? 'cursor-pointer hover:bg-zinc-800/60 transition-colors' : ''}`}
+                      >
                         <td className="pl-3 py-2 w-6 text-center">
                           {s.finishRank ? <span className={`text-xs font-bold ${isUs ? 'text-yellow-300' : 'text-zinc-300'}`}>{s.finishRank}</span> : <span className="text-zinc-600 text-xs">{i + 1}</span>}
                         </td>
@@ -164,11 +213,14 @@ export function SeedsView({
   divisionLoading,
   divisionData,
   selectedTeam,
+  onSelectTeam,
 }: {
   divisionLoading: boolean;
   divisionData: DivisionData | null;
   selectedTeam: string;
+  onSelectTeam: (teamCode: string) => void;
 }) {
+  const [filter, setFilter] = useState('');
   if (divisionLoading && !divisionData) {
     return <div className="flex items-center justify-center py-20 text-zinc-400">Loading seeds…</div>;
   }
@@ -184,17 +236,37 @@ export function SeedsView({
     );
   }
 
+  const q = filter.trim().toLowerCase();
+  const rows = q
+    ? divisionData.seeds.filter(s => s.teamName.toLowerCase().includes(q) || (s.club || '').toLowerCase().includes(q))
+    : divisionData.seeds;
+
   return (
-    <div>
-      <div className="text-xs text-zinc-400 uppercase tracking-widest mb-1 px-1">Tournament Seeding</div>
-      <div className="text-xs text-zinc-500 mb-3 px-1">Starting overall ranking · as seeded before play</div>
+    <div className="space-y-3">
+      <div>
+        <div className="text-xs text-zinc-400 uppercase tracking-widest mb-1 px-1">Tournament Seeding</div>
+        <div className="text-xs text-zinc-500 px-1">Starting overall ranking · tap any team to open their tracker</div>
+      </div>
+      {divisionData.seeds.length > 16 && (
+        <input
+          type="text"
+          value={filter}
+          onChange={e => setFilter(e.target.value)}
+          placeholder="Filter by team or club…"
+          className="w-full bg-zinc-900 border border-zinc-700 text-zinc-100 text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-yellow-500 placeholder-zinc-500"
+        />
+      )}
       <div className="bg-zinc-900 rounded-xl border border-zinc-700 overflow-hidden">
         <table className="w-full text-sm">
           <tbody>
-            {divisionData.seeds.map(s => {
+            {rows.map(s => {
               const isUs = sameTeam(s.teamCode, selectedTeam);
               return (
-                <tr key={s.teamCode} className={`border-b border-zinc-800 last:border-0 ${isUs ? 'bg-yellow-950/40' : ''}`}>
+                <tr
+                  key={s.teamCode}
+                  onClick={() => s.teamCode && onSelectTeam(s.teamCode)}
+                  className={`border-b border-zinc-800 last:border-0 cursor-pointer hover:bg-zinc-800/60 transition-colors ${isUs ? 'bg-yellow-950/40' : ''}`}
+                >
                   <td className="pl-3 py-2.5 w-10 text-center">
                     <span className={`text-xs font-bold font-mono ${isUs ? 'text-yellow-300' : s.seed <= 3 ? 'text-yellow-400' : 'text-zinc-400'}`}>{s.seed}</span>
                   </td>
