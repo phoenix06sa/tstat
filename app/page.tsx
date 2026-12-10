@@ -31,9 +31,20 @@ function parseViewParam(v: string | null): View {
   return v && VALID_VIEWS.has(v as View) ? (v as View) : 'hub';
 }
 
+// Club volleyball seasons run Sep–Aug (e.g. Dec 2026 → "2026–27", Jun 2026 → "2025–26")
+function seasonLabel(datesDisplay?: string): string {
+  const m = (datesDisplay || '').match(/([A-Za-z]{3})\s+\d+,\s*(\d{4})/);
+  if (!m) return '2026–27';
+  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(m[1]);
+  const yr = parseInt(m[2]);
+  if (mon < 0 || !yr) return '2026–27';
+  const startYr = mon >= 8 ? yr : yr - 1;
+  return `${startYr}–${String((startYr + 1) % 100).padStart(2, '0')}`;
+}
+
 export default function Home() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-zinc-950 flex items-center justify-center text-zinc-400">Loading…</div>}>
+    <Suspense fallback={<div className="min-h-screen season-canvas flex items-center justify-center text-slate-400">Loading…</div>}>
       <HomeContent />
     </Suspense>
   );
@@ -378,121 +389,129 @@ function HomeContent() {
   }
 
   if (!ready) {
-    return <div className="min-h-screen bg-zinc-950 flex items-center justify-center text-zinc-400">Loading…</div>;
+    return <div className="min-h-screen season-canvas flex items-center justify-center text-slate-400">Loading…</div>;
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 font-sans">
-      {/* Compact Sticky Top Bar — keeps team + quick actions accessible without hogging mobile height */}
-      <div className="bg-zinc-900/95 backdrop-blur border-b border-zinc-800 px-4 py-2.5 sticky top-0 z-10">
-        <div className="max-w-2xl mx-auto">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex-1 min-w-0">
-              <div className="font-bold text-white text-base sm:text-lg leading-tight truncate">
-                {data?.team || 'Loading…'}
+    <div className="min-h-screen season-canvas text-slate-100 font-sans pb-8">
+      {/* Compact Sticky Top Bar — subtle 2026-27 accent strip + compact mobile actions */}
+      <div className="bg-[#090f1d]/90 backdrop-blur-md border-b border-slate-800/90 sticky top-0 z-10">
+        <div className="h-[2px] w-full bg-gradient-to-r from-sky-500 via-cyan-400 to-amber-400" />
+        <div className="px-4 py-2.5">
+          <div className="max-w-2xl mx-auto">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex-1 min-w-0">
+                <div className="font-bold text-white text-base sm:text-lg leading-tight truncate">
+                  {data?.team || 'Loading…'}
+                </div>
+                <div className="text-slate-400 text-xs truncate">
+                  {data?.poolName || config?.eventName || ''}
+                  {lastRefresh ? ` · ${timeAgo(lastRefresh)}` : ''}
+                </div>
               </div>
-              <div className="text-zinc-400 text-xs truncate">
-                {data?.poolName || config?.eventName || ''}
-                {lastRefresh ? ` · ${timeAgo(lastRefresh)}` : ''}
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <button
-                onClick={async () => {
-                  const url = getShareUrl();
-                  if (!url) return;
-                  try {
-                    await navigator.clipboard.writeText(url);
-                  } catch {
-                    window.prompt('Copy this share link:', url);
-                  }
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 2000);
-                }}
-                className={`text-sm px-2.5 sm:px-3 py-1.5 rounded-lg transition-colors shrink-0 ${copied ? 'bg-emerald-800 text-emerald-200' : 'bg-zinc-800 hover:bg-zinc-700'}`}
-                title="Copy share link"
-              >
-                {copied ? '✓' : '🔗'}
-              </button>
-              <button
-                onClick={() => setShowTournamentSwitcher(!showTournamentSwitcher)}
-                className={`text-sm px-2.5 sm:px-3 py-1.5 rounded-lg transition-colors shrink-0 ${showTournamentSwitcher ? 'bg-yellow-900/50 text-yellow-200' : 'bg-zinc-800 hover:bg-zinc-700'}`}
-                title="Switch tournament or team"
-              >
-                📋
-              </button>
-              <button
-                onClick={handleReconfigure}
-                className="bg-zinc-800 hover:bg-zinc-700 text-sm px-2.5 sm:px-3 py-1.5 rounded-lg transition-colors shrink-0"
-                title="Configure event"
-              >
-                ⚙
-              </button>
-              <button
-                onClick={() => fetchData(selectedTeam)}
-                disabled={loading}
-                className="bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-sm px-2.5 sm:px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors shrink-0"
-                title="Refresh"
-              >
-                <span className={loading ? 'animate-spin inline-block' : ''}>↻</span>
-                <span className="hidden sm:inline">{loading ? 'Loading…' : 'Refresh'}</span>
-              </button>
-            </div>
-          </div>
-
-          {showTournamentSwitcher && (
-            <div className="mt-2.5 bg-zinc-800 border border-zinc-700 rounded-xl p-3 space-y-2">
-              <div className="text-xs text-zinc-400 font-semibold uppercase tracking-wider mb-2">Saved Tournaments</div>
-              {savedTournaments.map((t, i) => {
-                const isCurrent = t.eventId === config?.eventId && t.divisionId === config?.divisionId && t.teamCode === selectedTeam;
-                return (
-                  <div key={i} className={`flex items-center justify-between p-2 rounded-lg ${isCurrent ? 'bg-yellow-900/30 border border-yellow-800/50' : 'bg-zinc-900 hover:bg-zinc-700'}`}>
-                    <button
-                      onClick={() => !isCurrent && switchTournament(t)}
-                      className="flex-1 text-left"
-                      disabled={isCurrent}
-                    >
-                      <div className={`text-sm font-medium ${isCurrent ? 'text-yellow-300' : 'text-zinc-200'}`}>
-                        {t.eventName || `Event ${t.eventId.slice(0, 8)}…`}
-                      </div>
-                      <div className="text-xs text-zinc-400">
-                        {t.teamName || t.teamCode}
-                      </div>
-                    </button>
-                    {!isCurrent && (
-                      <button onClick={() => removeTournament(t)} className="text-zinc-500 hover:text-red-400 text-xs ml-2 px-2">✕</button>
-                    )}
-                  </div>
-                );
-              })}
-              {config?.eventId && (
+              <div className="flex items-center gap-1.5 sm:gap-2">
                 <button
-                  onClick={handleTrackAnotherTeamInEvent}
-                  className="w-full text-center text-xs text-yellow-300 hover:text-yellow-200 bg-yellow-950/30 py-2 border border-yellow-800/50 rounded-lg"
+                  onClick={async () => {
+                    const url = getShareUrl();
+                    if (!url) return;
+                    try {
+                      await navigator.clipboard.writeText(url);
+                    } catch {
+                      window.prompt('Copy this share link:', url);
+                    }
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  }}
+                  className={`text-sm px-2.5 sm:px-3 py-2 rounded-xl border transition-all active:scale-95 shrink-0 ${copied ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-200' : 'bg-slate-800/80 hover:bg-slate-800 border-slate-700/70'}`}
+                  title="Copy share link"
                 >
-                  + Track another team in this event
+                  {copied ? '✓' : '🔗'}
                 </button>
-              )}
-              <button
-                onClick={handleReconfigure}
-                className="w-full text-center text-xs text-zinc-400 hover:text-zinc-200 py-2 border border-dashed border-zinc-700 rounded-lg"
-              >
-                + Add another tournament
-              </button>
+                <button
+                  onClick={() => setShowTournamentSwitcher(!showTournamentSwitcher)}
+                  className={`text-sm px-2.5 sm:px-3 py-2 rounded-xl border transition-all active:scale-95 shrink-0 ${showTournamentSwitcher ? 'bg-sky-500/20 border-sky-500/45 text-sky-200' : 'bg-slate-800/80 hover:bg-slate-800 border-slate-700/70'}`}
+                  title="Switch tournament or team"
+                >
+                  📋
+                </button>
+                <button
+                  onClick={handleReconfigure}
+                  className="bg-slate-800/80 hover:bg-slate-800 border border-slate-700/70 text-sm px-2.5 sm:px-3 py-2 rounded-xl transition-all active:scale-95 shrink-0"
+                  title="Configure event"
+                >
+                  ⚙
+                </button>
+                <button
+                  onClick={() => fetchData(selectedTeam)}
+                  disabled={loading}
+                  className="bg-slate-800/80 hover:bg-slate-800 border border-slate-700/70 disabled:opacity-40 text-sm px-2.5 sm:px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all active:scale-95 shrink-0"
+                  title="Refresh"
+                >
+                  <span className={loading ? 'animate-spin inline-block' : ''}>↻</span>
+                  <span className="hidden sm:inline">{loading ? 'Loading…' : 'Refresh'}</span>
+                </button>
+              </div>
             </div>
-          )}
+
+            {showTournamentSwitcher && (
+              <div className="mt-2.5 bg-slate-900 border border-slate-700/80 rounded-2xl p-3 space-y-2 shadow-xl">
+                <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-1.5">Saved Tournaments</div>
+                {savedTournaments.map((t, i) => {
+                  const isCurrent = t.eventId === config?.eventId && t.divisionId === config?.divisionId && t.teamCode === selectedTeam;
+                  return (
+                    <div key={i} className={`flex items-center justify-between p-2.5 rounded-xl ${isCurrent ? 'bg-amber-500/15 border border-amber-500/35' : 'bg-slate-800/60 hover:bg-slate-800'}`}>
+                      <button
+                        onClick={() => !isCurrent && switchTournament(t)}
+                        className="flex-1 text-left"
+                        disabled={isCurrent}
+                      >
+                        <div className={`text-sm font-medium ${isCurrent ? 'text-amber-300' : 'text-slate-100'}`}>
+                          {t.eventName || `Event ${t.eventId.slice(0, 8)}…`}
+                        </div>
+                        <div className="text-xs text-slate-400">
+                          {t.teamName || t.teamCode}
+                        </div>
+                      </button>
+                      {!isCurrent && (
+                        <button onClick={() => removeTournament(t)} className="text-slate-500 hover:text-rose-400 text-xs ml-2 px-2">✕</button>
+                      )}
+                    </div>
+                  );
+                })}
+                {config?.eventId && (
+                  <button
+                    onClick={handleTrackAnotherTeamInEvent}
+                    className="w-full text-center text-xs font-medium text-sky-300 hover:text-sky-200 bg-sky-500/10 py-2.5 border border-sky-500/30 rounded-xl transition-colors"
+                  >
+                    + Track another team in this event
+                  </button>
+                )}
+                <button
+                  onClick={handleReconfigure}
+                  className="w-full text-center text-xs text-slate-400 hover:text-slate-200 py-2 border border-dashed border-slate-700 rounded-xl transition-colors"
+                >
+                  + Add another tournament
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
       {/* Scrollable Event Context + Division Team Switcher */}
-      <div className="bg-zinc-900/50 border-b border-zinc-800/80 px-4 py-3">
+      <div className="bg-slate-900/40 border-b border-slate-800/70 px-4 py-3">
         <div className="max-w-2xl mx-auto space-y-2.5">
           {data && (
-            <div>
-              <div className="font-semibold text-white text-sm">{data.event}</div>
-              <div className="text-zinc-400 text-xs">
-                {[data.venue, data.dates, data.division ? `${data.division} Division` : ''].filter(Boolean).join(' · ')}
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-semibold text-white text-sm leading-snug">{data.event}</div>
+                <div className="text-slate-400 text-xs mt-0.5">
+                  {[data.venue, data.dates, data.division ? `${data.division} Division` : ''].filter(Boolean).join(' · ')}
+                </div>
               </div>
+              <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-sky-300 bg-sky-500/15 border border-sky-500/30 rounded-full px-2 py-0.5 tabular-nums">
+                {seasonLabel(data.dates)}
+              </span>
             </div>
           )}
 
@@ -501,7 +520,7 @@ function HomeContent() {
               <select
                 value={selectedTeam}
                 onChange={e => handleTeamChange(e.target.value)}
-                className="w-full bg-zinc-800 border border-zinc-700 text-zinc-100 text-sm rounded-lg px-3 py-2 pr-8 appearance-none focus:outline-none focus:border-yellow-500"
+                className="w-full bg-slate-900/90 border border-slate-700/80 text-slate-100 text-sm rounded-xl px-3.5 py-2.5 pr-8 appearance-none focus:outline-none focus:border-sky-500"
               >
                 {Object.entries(poolGroups).map(([pool, poolTeams]) => (
                   <optgroup key={pool} label={pool}>
@@ -513,26 +532,35 @@ function HomeContent() {
                   </optgroup>
                 ))}
               </select>
-              <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 text-xs">▼</div>
+              <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">▼</div>
             </div>
           )}
         </div>
       </div>
 
-      <div className="max-w-2xl mx-auto px-4 py-6 space-y-6">
+      <div className="max-w-2xl mx-auto px-4 py-5 space-y-5">
         {error && (
-          <div className="bg-red-950 border border-red-800 rounded-xl p-4 text-red-300 text-sm">{error}</div>
+          <div className="bg-rose-950/60 border border-rose-500/40 rounded-2xl p-4 text-rose-200 text-sm">{error}</div>
         )}
 
         {view === 'hub' && (() => {
           const upcomingWork = data?.workAssignments.length || 0;
-          const tiles: { target: View | null; emoji: string; title: string; desc: string; badge?: string; beta?: boolean }[] = [
-            { target: 'tracker', emoji: '🏐', title: 'Live Tracker', desc: 'Your team: matches & bracket path' },
-            { target: 'pools', emoji: '🏟️', title: 'Division Pool Play', desc: 'Everyone’s pools & standings' },
-            { target: 'courts', emoji: '📍', title: 'Court Play', desc: 'Find teams by floor', beta: true },
-            { target: 'work', emoji: '🧹', title: 'Work Schedule', desc: 'When & where your team reffs', badge: upcomingWork ? `${upcomingWork} upcoming` : undefined },
-            { target: 'seeds', emoji: '🔢', title: 'Starting Seeds', desc: 'Pre-tournament overall ranking' },
-            { target: 'standings', emoji: '🏆', title: 'Final Standings', desc: data?.eventComplete ? 'Final results are in' : 'Posts at end of tournament' },
+          const tiles: {
+            target: View | null;
+            emoji: string;
+            iconBg: string;
+            title: string;
+            desc: string;
+            badge?: string;
+            beta?: boolean;
+            primary?: boolean;
+          }[] = [
+            { target: 'tracker', emoji: '🏐', iconBg: 'bg-sky-500/15 border-sky-500/30', title: 'Live Tracker', desc: 'Your team: matches & bracket path', primary: true },
+            { target: 'pools', emoji: '🏟️', iconBg: 'bg-indigo-500/15 border-indigo-500/30', title: 'Division Pool Play', desc: 'Everyone’s pools & standings' },
+            { target: 'courts', emoji: '📍', iconBg: 'bg-teal-500/15 border-teal-500/30', title: 'Court Play', desc: 'Find teams by floor', beta: true },
+            { target: 'work', emoji: '🧹', iconBg: 'bg-amber-500/15 border-amber-500/30', title: 'Work Schedule', desc: 'When & where your team reffs', badge: upcomingWork ? `${upcomingWork} upcoming` : undefined },
+            { target: 'seeds', emoji: '🔢', iconBg: 'bg-violet-500/15 border-violet-500/30', title: 'Starting Seeds', desc: 'Pre-tournament overall ranking' },
+            { target: 'standings', emoji: '🏆', iconBg: 'bg-emerald-500/15 border-emerald-500/30', title: 'Final Standings', desc: data?.eventComplete ? 'Final results are in' : 'Posts at end of tournament' },
           ];
           return (
             <div className="space-y-4">
@@ -543,18 +571,22 @@ function HomeContent() {
                     key={t.title}
                     onClick={() => t.target && openView(t.target)}
                     disabled={!t.target}
-                    className={`text-left bg-zinc-900 rounded-xl border border-zinc-700 p-4 min-h-32 flex flex-col transition-colors ${t.target ? 'hover:bg-zinc-800 hover:border-zinc-600' : 'opacity-50 cursor-default'}`}
+                    className={`text-left bg-slate-900/85 rounded-2xl border ring-1 ring-white/[0.03] p-4 min-h-32 flex flex-col transition-all ${
+                      t.primary ? 'border-sky-500/35' : 'border-slate-800/90'
+                    } ${t.target ? 'hover:bg-slate-800/80 hover:border-slate-700 active:scale-[0.98]' : 'opacity-50 cursor-default'}`}
                   >
-                    <div className="text-3xl mb-2">{t.emoji}</div>
+                    <div className={`w-10 h-10 rounded-xl border flex items-center justify-center text-xl mb-2.5 ${t.iconBg}`}>
+                      {t.emoji}
+                    </div>
                     <div className="flex items-center gap-1.5">
                       <div className="font-semibold text-white text-sm">{t.title}</div>
                       {t.beta && (
-                        <span className="text-[10px] font-bold uppercase tracking-wide text-amber-300 bg-amber-900/40 border border-amber-700/50 rounded px-1 py-0.5 leading-none">Beta</span>
+                        <span className="text-[10px] font-bold uppercase tracking-wide text-amber-300 bg-amber-500/15 border border-amber-500/30 rounded-md px-1 py-0.5 leading-none">Beta</span>
                       )}
                     </div>
-                    <div className="text-zinc-400 text-xs mt-0.5 flex-1">{t.desc}</div>
+                    <div className="text-slate-400 text-xs mt-0.5 flex-1 leading-snug">{t.desc}</div>
                     {t.badge && (
-                      <div className="mt-2 self-start inline-block text-[11px] font-semibold text-yellow-300 bg-yellow-900/40 border border-yellow-800/50 rounded px-1.5 py-0.5">
+                      <div className="mt-2 self-start inline-block text-[11px] font-semibold text-amber-300 bg-amber-500/15 border border-amber-500/30 rounded-md px-1.5 py-0.5">
                         {t.badge}
                       </div>
                     )}
@@ -569,14 +601,14 @@ function HomeContent() {
         {view !== 'hub' && (
           <button
             onClick={backToHub}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-100 bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 rounded-lg px-3.5 py-2 transition-colors shadow-sm"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-100 bg-slate-900/90 hover:bg-slate-800 active:scale-95 border border-slate-700/80 rounded-xl px-3.5 py-2 transition-all shadow-sm"
           >
             <span className="text-base leading-none">←</span> Home
           </button>
         )}
 
         {view !== 'hub' && loading && !data && (
-          <div className="flex items-center justify-center py-20 text-zinc-400">
+          <div className="flex items-center justify-center py-20 text-slate-400">
             Loading tournament data…
           </div>
         )}
@@ -595,8 +627,9 @@ function HomeContent() {
               })}
             />
             <PoolDaysSection data={data} part="earlier" onScenario={setScenarioPool} />
-            <div className="text-center text-zinc-500 text-xs pb-4 space-y-2">
+            <div className="text-center text-slate-500 text-xs pb-4 space-y-1">
               <div>{data.team} · {data.division} · Auto-refreshes every 90s</div>
+              <div className="text-slate-600">{seasonLabel(data.dates)} Season</div>
             </div>
           </>
         )}
