@@ -97,12 +97,26 @@ export async function GET(req: Request) {
     const TEAM_ID = String(ourTeamInfo.TeamId);
     const TEAM_NAME = ourTeamInfo.TeamName;
 
-    // ─── 4. Fetch team-specific schedule ───
-    const [current, work, past] = await Promise.all([
+    // ─── 4. Fetch team-specific schedule (+ event notes when published) ───
+    const [current, work, past, rawNotes] = await Promise.all([
       aes(`/api/event/${event}/division/${division}/team/${TEAM_ID}/schedule/current`),
       aes(`/api/event/${event}/division/${division}/team/${TEAM_ID}/schedule/work`),
       aes(`/api/event/${event}/division/${division}/team/${TEAM_ID}/schedule/past`),
+      eventData.HasNotes ? aes(`/api/event/${event}/notes`, 300) : Promise.resolve(null),
     ]);
+
+    const eventNotes: { title: string; text: string }[] = Array.isArray(rawNotes)
+      ? rawNotes
+          .map((n: { Title?: string; Text?: string }) => {
+            const title = (n?.Title || '').trim();
+            let text = (n?.Text || '').replace(/\r\n/g, '\n').trim();
+            if (title && text.startsWith(title)) {
+              text = text.slice(title.length).trim();
+            }
+            return { title, text };
+          })
+          .filter((n: { title: string; text: string }) => n.title || n.text)
+      : [];
 
     // ─── 5. Build all response sections ───
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -209,6 +223,7 @@ export async function GET(req: Request) {
       activeBracket,
       activeBrackets,
       finalStandings,
+      eventNotes,
       totalTeams,
       eventComplete,
       buildId: process.env.NEXT_PUBLIC_BUILD_ID || '',

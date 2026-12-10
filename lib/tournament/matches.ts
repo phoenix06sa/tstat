@@ -39,6 +39,7 @@ export interface WorkAssignment {
   time: string;
   date: string;
   court: string;
+  timestamp: number;
 }
 
 // playDates maps a play's FullName to the YYYY-MM-DD it occurs on. Used as
@@ -115,13 +116,17 @@ export function buildWorkAssignments(work: any): WorkAssignment[] {
   const workAssignments: WorkAssignment[] = [];
   if (work) {
     for (const block of work) {
+      const sched: string = block.Match?.ScheduledStartDateTime || '';
+      const validSched = sched && !sched.startsWith('0001-') ? sched : '';
       workAssignments.push({
         play: block.Play?.FullName,
-        time: fmtTime(block.Match?.ScheduledStartDateTime),
-        date: fmtDate(block.Match?.ScheduledStartDateTime),
+        time: fmtTime(validSched),
+        date: fmtDate(validSched),
         court: block.Match?.Court?.Name,
+        timestamp: validSched ? new Date(validSched).getTime() : Number.MAX_SAFE_INTEGER,
       });
     }
   }
+  workAssignments.sort((a, b) => a.timestamp - b.timestamp);
   return workAssignments;
 }

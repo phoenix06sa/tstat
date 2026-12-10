@@ -116,10 +116,27 @@ export async function GET(req: Request) {
   for (const { p, name } of otherPlays) addBrackets(p, name);
 
   // ── Our division's pool matches, from each team's schedule ──
+  // Skip endpoints that are guaranteed empty based on the event window:
+  // before Day 1 there are no past matches; after the final day there are no
+  // current matches. Cuts upstream AES requests in half on large events.
+  const now = new Date();
+  const firstDate = dates[0];
+  const lastDate = dates[dates.length - 1];
+  const beforeStart = firstDate ? now < new Date(`${firstDate}T00:00:00`) : false;
+  const afterEnd = lastDate ? now > new Date(`${lastDate}T23:59:59`) : false;
+  const revalidate = afterEnd ? 300 : 60;
+
+  const schedKinds: ('past' | 'current')[] = [];
+  if (!beforeStart) schedKinds.push('past');
+  if (!afterEnd) schedKinds.push('current');
+  if (schedKinds.length === 0) schedKinds.push('current');
+
   const schedReqs: { tid: string; kind: 'past' | 'current' }[] = [];
-  for (const tid of teamIds) { schedReqs.push({ tid, kind: 'past' }); schedReqs.push({ tid, kind: 'current' }); }
+  for (const tid of teamIds) {
+    for (const kind of schedKinds) schedReqs.push({ tid, kind });
+  }
   const schedules = await chunked(schedReqs, 24, r =>
-    aes(`/api/event/${event}/division/${division}/team/${r.tid}/schedule/${r.kind}`, 60));
+    aes(`/api/event/${event}/division/${division}/team/${r.tid}/schedule/${r.kind}`, revalidate));
   for (const sched of schedules) {
     if (!Array.isArray(sched)) continue;
     for (const entry of sched) {
