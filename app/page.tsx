@@ -363,6 +363,7 @@ function HomeContent() {
     courtInit.current = false;
     setView('tracker');
     syncBrowserUrl({ teamCode: code, view: 'tracker' }, true);
+    window.scrollTo(0, 0);
   }
 
   function handleReconfigure() {
@@ -383,6 +384,7 @@ function HomeContent() {
   function openView(v: View) {
     setView(v);
     syncBrowserUrl({ view: v }, true);
+    window.scrollTo(0, 0);
   }
 
   function tournamentKey(t: { eventId: string; divisionId: string; teamCode: string }) {
@@ -392,6 +394,7 @@ function HomeContent() {
   function backToHub() {
     setView('hub');
     syncBrowserUrl({ view: 'hub' }, false);
+    window.scrollTo(0, 0);
   }
 
   useEffect(() => {
@@ -488,8 +491,8 @@ function HomeContent() {
 
   return (
     <div className="min-h-screen season-canvas text-slate-100 font-sans pb-8">
-      {/* Compact Sticky Top Bar — subtle 2026-27 accent strip + compact mobile actions */}
-      <div className="bg-[#090f1d]/90 backdrop-blur-md border-b border-slate-800/90 sticky top-0 z-10">
+      {/* Compact Sticky Top Bar — solid dark background for crisp iOS Safari sticky rendering */}
+      <div className="bg-[#090f1d] border-b border-slate-800/90 sticky top-0 z-20">
         <div className="h-[2px] w-full bg-gradient-to-r from-sky-500 via-cyan-400 to-amber-400" />
         <div className="px-4 py-2.5">
           <div className="max-w-2xl mx-auto">

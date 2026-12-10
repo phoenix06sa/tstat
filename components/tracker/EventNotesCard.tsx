@@ -83,7 +83,7 @@ export function EventNotesCard({ data }: { data: TournamentData }) {
                   )}
                 </div>
                 {n.text && (
-                  <div className="text-xs text-slate-300 whitespace-pre-line leading-relaxed">
+                  <div className="text-xs text-slate-300 whitespace-pre-line break-words leading-relaxed">
                     {n.text}
                   </div>
                 )}

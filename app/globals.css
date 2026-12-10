@@ -5,6 +5,18 @@
   body {
     background-color: #060b16;
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* iOS Safari auto-zooms the entire page whenever an input or select has
+     font-size < 16px, and stays zoomed in after dismissing the picker.
+     Enforce >= 16px on mobile so tapping dropdowns/search never clips edges. */
+  @media (max-width: 639px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
 }
 
