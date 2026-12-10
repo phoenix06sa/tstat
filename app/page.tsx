@@ -62,6 +62,7 @@ function HomeContent() {
   const [config, setConfig] = useState<{ eventId: string; divisionId: string; eventName: string } | null>(null);
   const [savedTournaments, setSavedTournaments] = useState<SavedTournament[]>([]);
   const [showTournamentSwitcher, setShowTournamentSwitcher] = useState(false);
+  const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [ready, setReady] = useState(false);
   const [view, setView] = useState<View>(() => parseViewParam(searchParams.get('view')));
@@ -74,12 +75,39 @@ function HomeContent() {
   const courtInit = useRef(false);
   const [expandedRanks, setExpandedRanks] = useState<Set<number>>(new Set());
   const projInit = useRef(false);
+  const fetchSeq = useRef(0);
   const [scenarioPool, setScenarioPool] = useState<PoolInfo | null>(null);
+
+  const urlEvent = searchParams.get('event');
+  const urlDivision = searchParams.get('division');
+  const urlTeam = searchParams.get('team');
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('tracker_savedTournaments');
-      if (saved) setSavedTournaments(JSON.parse(saved));
+      const raw = localStorage.getItem('tracker_savedTournaments');
+      if (!raw) return;
+      const parsed: SavedTournament[] = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return;
+      // Deduplicate by eventId|divisionId|teamCode (keeping named / newest entry)
+      const byKey = new Map<string, SavedTournament>();
+      for (const s of parsed) {
+        if (!s?.eventId || !s?.divisionId || !s?.teamCode) continue;
+        const k = `${s.eventId}|${s.divisionId}|${String(s.teamCode).toLowerCase()}`;
+        const prev = byKey.get(k);
+        if (!prev || (s.addedAt || 0) >= (prev.addedAt || 0)) {
+          byKey.set(k, {
+            ...prev,
+            ...s,
+            eventName: s.eventName || prev?.eventName || '',
+            teamName: s.teamName || prev?.teamName || '',
+          });
+        }
+      }
+      const deduped = [...byKey.values()];
+      if (deduped.length !== parsed.length) {
+        localStorage.setItem('tracker_savedTournaments', JSON.stringify(deduped));
+      }
+      setSavedTournaments(deduped);
     } catch { /* ignore */ }
   }, []);
 
@@ -109,23 +137,21 @@ function HomeContent() {
     return () => { cancelled = true; };
   }, [savedTournaments]);
 
+  // Only re-run when the URL's tournament/team params actually change —
+  // never when ?view= changes during normal in-app navigation.
   useEffect(() => {
-    const urlEvent = searchParams.get('event');
-    const urlDivision = searchParams.get('division');
-    const urlTeam = searchParams.get('team');
-
     if (urlEvent && urlDivision && urlTeam) {
       localStorage.setItem('tracker_eventId', urlEvent);
       localStorage.setItem('tracker_divisionId', urlDivision);
       localStorage.setItem('tracker_defaultTeam', urlTeam);
       const saved: SavedTournament[] = JSON.parse(localStorage.getItem('tracker_savedTournaments') || '[]');
-      const exists = saved.some(s => s.eventId === urlEvent && s.divisionId === urlDivision && s.teamCode === urlTeam);
-      if (!exists) {
+      const existing = saved.find(s => s.eventId === urlEvent && s.divisionId === urlDivision && s.teamCode === urlTeam);
+      if (!existing) {
         saved.push({ eventId: urlEvent, divisionId: urlDivision, eventName: '', teamCode: urlTeam, addedAt: Date.now() });
         localStorage.setItem('tracker_savedTournaments', JSON.stringify(saved));
         setSavedTournaments(saved);
       }
-      setConfig({ eventId: urlEvent, divisionId: urlDivision, eventName: '' });
+      setConfig({ eventId: urlEvent, divisionId: urlDivision, eventName: existing?.eventName || '' });
       setSelectedTeam(urlTeam);
       setReady(true);
       return;
@@ -148,21 +174,28 @@ function HomeContent() {
     } else {
       router.push('/setup');
     }
-  }, [router, searchParams]);
+  }, [router, urlEvent, urlDivision, urlTeam]);
+
+  const activeEventId = config?.eventId || '';
+  const activeDivisionId = config?.divisionId || '';
 
   useEffect(() => {
-    if (!config) return;
-    fetch(`/api/teams?event=${config.eventId}&division=${config.divisionId}&eventName=${encodeURIComponent(config.eventName)}`)
+    if (!activeEventId || !activeDivisionId) return;
+    let cancelled = false;
+    fetch(`/api/teams?event=${activeEventId}&division=${activeDivisionId}`)
       .then(r => r.json())
-      .then(d => setTeams(d.teams || []));
-  }, [config]);
+      .then(d => { if (!cancelled) setTeams(d.teams || []); })
+      .catch(() => { /* ignore */ });
+    return () => { cancelled = true; };
+  }, [activeEventId, activeDivisionId]);
 
   const fetchData = useCallback(async (teamCode: string) => {
-    if (!config) return;
+    if (!activeEventId || !activeDivisionId) return;
+    const seq = ++fetchSeq.current;
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(`/api/tournament?team=${teamCode}&event=${config.eventId}&division=${config.divisionId}&t=${Date.now()}`);
+      const res = await fetch(`/api/tournament?team=${teamCode}&event=${activeEventId}&division=${activeDivisionId}&t=${Date.now()}`);
       if (!res.ok) {
         const errorText = await res.text();
         let message = `HTTP ${res.status}: ${errorText || 'Unknown error'}`;
@@ -174,6 +207,8 @@ function HomeContent() {
       }
       const json = await res.json();
       if (json.error) throw new Error(json.error);
+      // Drop stale response if user already switched tournament or team
+      if (seq !== fetchSeq.current) return;
 
       const runningBuild = process.env.NEXT_PUBLIC_BUILD_ID;
       const liveBuild: string | undefined = json.buildId;
@@ -187,55 +222,55 @@ function HomeContent() {
       setData(json);
       setLastRefresh(new Date().toISOString());
     } catch (e) {
-      setError(String(e));
+      if (seq === fetchSeq.current) setError(String(e));
     } finally {
-      setLoading(false);
+      if (seq === fetchSeq.current) setLoading(false);
     }
-  }, [config]);
+  }, [activeEventId, activeDivisionId]);
 
-  useEffect(() => { if (selectedTeam && config) fetchData(selectedTeam); }, [fetchData, selectedTeam, config]);
+  useEffect(() => { if (selectedTeam && activeEventId && activeDivisionId) fetchData(selectedTeam); }, [fetchData, selectedTeam, activeEventId, activeDivisionId]);
 
   const fetchDivision = useCallback(async () => {
-    if (!config) return;
+    if (!activeEventId || !activeDivisionId) return;
     setDivisionLoading(true);
     try {
-      const res = await fetch(`/api/division?event=${config.eventId}&division=${config.divisionId}&t=${Date.now()}`);
+      const res = await fetch(`/api/division?event=${activeEventId}&division=${activeDivisionId}&t=${Date.now()}`);
       const json = await res.json();
       if (!json.error) setDivisionData(json);
     } catch { /* ignore */ } finally {
       setDivisionLoading(false);
     }
-  }, [config]);
+  }, [activeEventId, activeDivisionId]);
 
   const onDivisionView = view === 'pools' || view === 'seeds';
   useEffect(() => {
-    if (onDivisionView && config && !divisionData && !divisionLoading) fetchDivision();
-  }, [onDivisionView, config, divisionData, divisionLoading, fetchDivision]);
+    if (onDivisionView && activeEventId && activeDivisionId && !divisionData && !divisionLoading) fetchDivision();
+  }, [onDivisionView, activeEventId, activeDivisionId, divisionData, divisionLoading, fetchDivision]);
   useEffect(() => {
-    if (!onDivisionView || !config) return;
+    if (!onDivisionView || !activeEventId || !activeDivisionId) return;
     const id = setInterval(() => fetchDivision(), 90_000);
     return () => clearInterval(id);
-  }, [onDivisionView, config, fetchDivision]);
+  }, [onDivisionView, activeEventId, activeDivisionId, fetchDivision]);
 
   const fetchCourtSched = useCallback(async () => {
-    if (!config) return;
+    if (!activeEventId || !activeDivisionId) return;
     setCourtSchedLoading(true);
     try {
-      const res = await fetch(`/api/court-schedule?event=${config.eventId}&division=${config.divisionId}&t=${Date.now()}`);
+      const res = await fetch(`/api/court-schedule?event=${activeEventId}&division=${activeDivisionId}&t=${Date.now()}`);
       const json = await res.json();
       if (!json.error) setCourtSched(json);
     } catch { /* ignore */ } finally {
       setCourtSchedLoading(false);
     }
-  }, [config]);
+  }, [activeEventId, activeDivisionId]);
   useEffect(() => {
-    if (view === 'courts' && config && !courtSched && !courtSchedLoading) fetchCourtSched();
-  }, [view, config, courtSched, courtSchedLoading, fetchCourtSched]);
+    if (view === 'courts' && activeEventId && activeDivisionId && !courtSched && !courtSchedLoading) fetchCourtSched();
+  }, [view, activeEventId, activeDivisionId, courtSched, courtSchedLoading, fetchCourtSched]);
   useEffect(() => {
-    if (view !== 'courts' || !config) return;
+    if (view !== 'courts' || !activeEventId || !activeDivisionId) return;
     const id = setInterval(() => fetchCourtSched(), 90_000);
     return () => clearInterval(id);
-  }, [view, config, fetchCourtSched]);
+  }, [view, activeEventId, activeDivisionId, fetchCourtSched]);
 
   useEffect(() => {
     if (!courtSched || courtInit.current || courtSched.days.length === 0) return;
@@ -287,17 +322,47 @@ function HomeContent() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
+  // Keep the browser URL aligned with the active tournament/team/view so
+  // switching tournaments never leaves stale ?event=/?team= params behind in
+  // the address bar (which otherwise snapped back on the next navigation).
+  function syncBrowserUrl(
+    opts: { view?: View; eventId?: string; divisionId?: string; teamCode?: string },
+    push: boolean,
+  ) {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    const ev = opts.eventId ?? config?.eventId;
+    const div = opts.divisionId ?? config?.divisionId;
+    const tc = opts.teamCode ?? selectedTeam;
+    if (url.searchParams.has('event') || url.searchParams.has('division') || url.searchParams.has('team')) {
+      if (ev) url.searchParams.set('event', ev);
+      if (div) url.searchParams.set('division', div);
+      if (tc) url.searchParams.set('team', tc);
+    }
+    const nextView = opts.view ?? view;
+    if (nextView === 'hub') url.searchParams.delete('view');
+    else url.searchParams.set('view', nextView);
+    if (push) window.history.pushState({ trackerView: nextView }, '', url.toString());
+    else window.history.replaceState({ trackerView: nextView }, '', url.toString());
+  }
+
   function handleTeamChange(code: string) {
     setSelectedTeam(code);
     localStorage.setItem('tracker_defaultTeam', code);
     setData(null);
     projInit.current = false;
     courtInit.current = false;
+    syncBrowserUrl({ teamCode: code }, false);
   }
 
   function handleSelectDivisionTeam(code: string) {
-    handleTeamChange(code);
-    openView('tracker');
+    setSelectedTeam(code);
+    localStorage.setItem('tracker_defaultTeam', code);
+    setData(null);
+    projInit.current = false;
+    courtInit.current = false;
+    setView('tracker');
+    syncBrowserUrl({ teamCode: code, view: 'tracker' }, true);
   }
 
   function handleReconfigure() {
@@ -315,28 +380,18 @@ function HomeContent() {
     }
   }
 
-  function syncViewUrl(v: View, push: boolean) {
-    if (typeof window === 'undefined') return;
-    const url = new URL(window.location.href);
-    if (v === 'hub') url.searchParams.delete('view');
-    else url.searchParams.set('view', v);
-    if (push) window.history.pushState({ trackerView: v }, '', url.toString());
-    else window.history.replaceState({ trackerView: v }, '', url.toString());
-  }
-
   function openView(v: View) {
     setView(v);
-    syncViewUrl(v, true);
+    syncBrowserUrl({ view: v }, true);
+  }
+
+  function tournamentKey(t: { eventId: string; divisionId: string; teamCode: string }) {
+    return `${t.eventId}|${t.divisionId}|${t.teamCode.toLowerCase()}`;
   }
 
   function backToHub() {
-    const hasPushed = !!(window.history.state as { trackerView?: View } | null)?.trackerView;
     setView('hub');
-    if (hasPushed) {
-      window.history.back();
-    } else {
-      syncViewUrl('hub', false);
-    }
+    syncBrowserUrl({ view: 'hub' }, false);
   }
 
   useEffect(() => {
@@ -350,10 +405,18 @@ function HomeContent() {
   }, []);
 
   function switchTournament(t: SavedTournament) {
+    // Bump addedAt so the most recently used tournaments naturally rise to the top
+    const updated = savedTournaments.map(s =>
+      tournamentKey(s) === tournamentKey(t) ? { ...s, addedAt: Date.now() } : s
+    );
+    localStorage.setItem('tracker_savedTournaments', JSON.stringify(updated));
+    setSavedTournaments(updated);
+
     localStorage.setItem('tracker_eventId', t.eventId);
     localStorage.setItem('tracker_divisionId', t.divisionId);
     localStorage.setItem('tracker_eventName', t.eventName || '');
     localStorage.setItem('tracker_defaultTeam', t.teamCode);
+    fetchSeq.current++; // invalidate any in-flight request for the previous tournament
     setConfig({ eventId: t.eventId, divisionId: t.divisionId, eventName: t.eventName || '' });
     setSelectedTeam(t.teamCode);
     setData(null);
@@ -361,13 +424,44 @@ function HomeContent() {
     setCourtSched(null);
     projInit.current = false;
     courtInit.current = false;
+    setConfirmDeleteKey(null);
     setShowTournamentSwitcher(false);
+    syncBrowserUrl({ eventId: t.eventId, divisionId: t.divisionId, teamCode: t.teamCode }, false);
   }
 
   function removeTournament(t: SavedTournament) {
-    const updated = savedTournaments.filter(s => !(s.eventId === t.eventId && s.divisionId === t.divisionId && s.teamCode === t.teamCode));
+    const targetKey = tournamentKey(t);
+    const isCurrent = !!config && targetKey === tournamentKey({ eventId: config.eventId, divisionId: config.divisionId, teamCode: selectedTeam });
+    const updated = savedTournaments.filter(s => tournamentKey(s) !== targetKey);
     localStorage.setItem('tracker_savedTournaments', JSON.stringify(updated));
     setSavedTournaments(updated);
+    setConfirmDeleteKey(null);
+
+    if (isCurrent) {
+      if (updated.length > 0) {
+        const next = [...updated].sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0))[0];
+        localStorage.setItem('tracker_eventId', next.eventId);
+        localStorage.setItem('tracker_divisionId', next.divisionId);
+        localStorage.setItem('tracker_eventName', next.eventName || '');
+        localStorage.setItem('tracker_defaultTeam', next.teamCode);
+        fetchSeq.current++;
+        setConfig({ eventId: next.eventId, divisionId: next.divisionId, eventName: next.eventName || '' });
+        setSelectedTeam(next.teamCode);
+        setData(null);
+        setDivisionData(null);
+        setCourtSched(null);
+        projInit.current = false;
+        courtInit.current = false;
+        syncBrowserUrl({ eventId: next.eventId, divisionId: next.divisionId, teamCode: next.teamCode }, false);
+      } else {
+        localStorage.removeItem('tracker_eventId');
+        localStorage.removeItem('tracker_divisionId');
+        localStorage.removeItem('tracker_eventName');
+        localStorage.removeItem('tracker_defaultTeam');
+        setShowTournamentSwitcher(false);
+        router.push('/setup');
+      }
+    }
   }
 
   function getShareUrl(): string {
@@ -428,7 +522,7 @@ function HomeContent() {
                   {copied ? '✓' : '🔗'}
                 </button>
                 <button
-                  onClick={() => setShowTournamentSwitcher(!showTournamentSwitcher)}
+                  onClick={() => { setShowTournamentSwitcher(v => !v); setConfirmDeleteKey(null); }}
                   className={`text-sm px-2.5 sm:px-3 py-2 rounded-xl border transition-all active:scale-95 shrink-0 ${showTournamentSwitcher ? 'bg-sky-500/20 border-sky-500/45 text-sky-200' : 'bg-slate-800/80 hover:bg-slate-800 border-slate-700/70'}`}
                   title="Switch tournament or team"
                 >
@@ -453,47 +547,120 @@ function HomeContent() {
               </div>
             </div>
 
-            {showTournamentSwitcher && (
-              <div className="mt-2.5 bg-slate-900 border border-slate-700/80 rounded-2xl p-3 space-y-2 shadow-xl">
-                <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-1.5">Saved Tournaments</div>
-                {savedTournaments.map((t, i) => {
-                  const isCurrent = t.eventId === config?.eventId && t.divisionId === config?.divisionId && t.teamCode === selectedTeam;
-                  return (
-                    <div key={i} className={`flex items-center justify-between p-2.5 rounded-xl ${isCurrent ? 'bg-amber-500/15 border border-amber-500/35' : 'bg-slate-800/60 hover:bg-slate-800'}`}>
-                      <button
-                        onClick={() => !isCurrent && switchTournament(t)}
-                        className="flex-1 text-left"
-                        disabled={isCurrent}
-                      >
-                        <div className={`text-sm font-medium ${isCurrent ? 'text-amber-300' : 'text-slate-100'}`}>
-                          {t.eventName || `Event ${t.eventId.slice(0, 8)}…`}
-                        </div>
-                        <div className="text-xs text-slate-400">
-                          {t.teamName || t.teamCode}
-                        </div>
-                      </button>
-                      {!isCurrent && (
-                        <button onClick={() => removeTournament(t)} className="text-slate-500 hover:text-rose-400 text-xs ml-2 px-2">✕</button>
-                      )}
+            {showTournamentSwitcher && (() => {
+              const currentKey = config ? tournamentKey({ eventId: config.eventId, divisionId: config.divisionId, teamCode: selectedTeam }) : '';
+              const ordered = [...savedTournaments].sort((a, b) => {
+                const aCur = tournamentKey(a) === currentKey ? 0 : 1;
+                const bCur = tournamentKey(b) === currentKey ? 0 : 1;
+                if (aCur !== bCur) return aCur - bCur;
+                return (b.addedAt || 0) - (a.addedAt || 0);
+              });
+              return (
+                <div className="mt-2.5 bg-slate-900 border border-slate-700/80 rounded-2xl p-3 space-y-2.5 shadow-2xl">
+                  <div className="flex items-center justify-between">
+                    <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider">
+                      Saved Tournaments ({ordered.length})
                     </div>
-                  );
-                })}
-                {config?.eventId && (
-                  <button
-                    onClick={handleTrackAnotherTeamInEvent}
-                    className="w-full text-center text-xs font-medium text-sky-300 hover:text-sky-200 bg-sky-500/10 py-2.5 border border-sky-500/30 rounded-xl transition-colors"
-                  >
-                    + Track another team in this event
-                  </button>
-                )}
-                <button
-                  onClick={handleReconfigure}
-                  className="w-full text-center text-xs text-slate-400 hover:text-slate-200 py-2 border border-dashed border-slate-700 rounded-xl transition-colors"
-                >
-                  + Add another tournament
-                </button>
-              </div>
-            )}
+                    <button
+                      onClick={() => { setShowTournamentSwitcher(false); setConfirmDeleteKey(null); }}
+                      className="text-xs text-slate-400 hover:text-slate-200 px-2 py-1 rounded-lg bg-slate-800/70"
+                    >
+                      Done
+                    </button>
+                  </div>
+
+                  <div className="space-y-1.5 max-h-64 overflow-y-auto pr-0.5">
+                    {ordered.map(t => {
+                      const key = tournamentKey(t);
+                      const isCurrent = key === currentKey;
+                      const confirming = confirmDeleteKey === key;
+                      return (
+                        <div
+                          key={key}
+                          className={`flex items-center gap-2 p-2.5 rounded-xl border transition-colors ${
+                            isCurrent
+                              ? 'bg-amber-500/12 border-amber-500/35'
+                              : 'bg-slate-800/60 border-slate-800 hover:bg-slate-800'
+                          }`}
+                        >
+                          <button
+                            onClick={() => {
+                              setConfirmDeleteKey(null);
+                              if (isCurrent) setShowTournamentSwitcher(false);
+                              else switchTournament(t);
+                            }}
+                            className="flex-1 min-w-0 text-left"
+                          >
+                            <div className="flex items-center gap-1.5">
+                              <span className={`text-sm font-medium truncate ${isCurrent ? 'text-amber-300' : 'text-slate-100'}`}>
+                                {t.eventName || `Event ${t.eventId.slice(0, 8)}…`}
+                              </span>
+                              {isCurrent && (
+                                <span className="text-[10px] font-bold uppercase tracking-wide text-amber-300 bg-amber-500/20 rounded px-1.5 py-0.5 shrink-0">
+                                  Active
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs text-slate-400 truncate mt-0.5">
+                              {t.teamName || t.teamCode}
+                            </div>
+                          </button>
+
+                          {confirming ? (
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                onClick={() => removeTournament(t)}
+                                className="text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 active:scale-95 px-2.5 py-1.5 rounded-lg transition-all"
+                              >
+                                Delete
+                              </button>
+                              <button
+                                onClick={() => setConfirmDeleteKey(null)}
+                                className="text-xs text-slate-400 hover:text-slate-200 px-2 py-1.5 rounded-lg bg-slate-800"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={() => setConfirmDeleteKey(key)}
+                              className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 active:scale-95 transition-all shrink-0"
+                              title="Remove tournament"
+                              aria-label={`Remove ${t.eventName || 'tournament'}`}
+                            >
+                              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <polyline points="3 6 5 6 21 6" />
+                                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                                <path d="M10 11v6" />
+                                <path d="M14 11v6" />
+                                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                              </svg>
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="space-y-1.5 pt-1 border-t border-slate-800">
+                    {config?.eventId && (
+                      <button
+                        onClick={handleTrackAnotherTeamInEvent}
+                        className="w-full text-center text-xs font-medium text-sky-300 hover:text-sky-200 bg-sky-500/10 py-2.5 border border-sky-500/30 rounded-xl transition-colors"
+                      >
+                        + Track another team in this event
+                      </button>
+                    )}
+                    <button
+                      onClick={handleReconfigure}
+                      className="w-full text-center text-xs text-slate-400 hover:text-slate-200 py-2 border border-dashed border-slate-700 rounded-xl transition-colors"
+                    >
+                      + Add another tournament
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       </div>
