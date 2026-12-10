@@ -1,6 +1,6 @@
 'use client';
 
-import type { PoolInfo, PoolMatch, SetScore, TournamentData } from './types';
+import type { PoolInfo, PoolMatch, SetScore, TournamentData, WorkAssignment } from './types';
 import { dateKey, splitDateLabel } from './types';
 
 export function SetScores({ sets, hasScores, eventComplete }: { sets: SetScore[]; hasScores: boolean; eventComplete?: boolean }) {
@@ -38,14 +38,42 @@ export function PoolDaysSection({ data, part, onScenario }: {
       ? [{ poolName: data.poolName, poolCourt: data.poolCourt, date: '', standings: data.poolStandings }]
       : [];
 
-  // Pool matches grouped by date (bracket matches live in Bracket Play)
-  const matchesByDate: Record<string, PoolMatch[]> = {};
+  // Pool matches grouped by date (bracket matches live in Bracket Play),
+  // interleaved chronologically with same-day work/ref assignments so parents
+  // & players never miss a ref duty sitting right after their last pool match.
+  type DayEntry =
+    | { kind: 'match'; timestamp: number; match: PoolMatch }
+    | { kind: 'work'; timestamp: number; work: WorkAssignment };
+
+  const entriesByDate: Record<string, DayEntry[]> = {};
   for (const m of data.matches.filter(m => m.isPoolPlay)) {
     const d = m.date || 'Date TBA';
-    if (!matchesByDate[d]) matchesByDate[d] = [];
-    matchesByDate[d].push(m);
+    if (!entriesByDate[d]) entriesByDate[d] = [];
+    entriesByDate[d].push({ kind: 'match', timestamp: m.timestamp ?? Number.MAX_SAFE_INTEGER, match: m });
+  }
+  for (const w of data.workAssignments || []) {
+    const d = w.date || '';
+    if (d && entriesByDate[d]) {
+      entriesByDate[d].push({ kind: 'work', timestamp: w.timestamp ?? Number.MAX_SAFE_INTEGER, work: w });
+    }
+  }
+  for (const d of Object.keys(entriesByDate)) {
+    entriesByDate[d].sort((a, b) => a.timestamp - b.timestamp);
   }
   const year = (data.dates.match(/\b(20\d{2})\b/) || [])[1] || '';
+
+  const workCard = (w: WorkAssignment, key: string) => (
+    <div key={key} className="bg-amber-950/25 rounded-xl border border-amber-800/50 px-4 py-3 flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+          <span className="text-[11px] font-bold uppercase tracking-wide bg-amber-900/50 text-amber-300 px-1.5 py-0.5 rounded">🧹 Work / Ref</span>
+          {w.time && <span className="text-xs text-zinc-300 font-mono">{w.time}</span>}
+          {w.court && <span className="text-xs text-zinc-400">{w.court}</span>}
+        </div>
+        <div className="text-sm text-amber-100/90 font-medium truncate">{w.play || 'Work Assignment'}</div>
+      </div>
+    </div>
+  );
 
   const matchCard = (m: PoolMatch, i: number) => (
     <div key={i} className={`bg-zinc-900 rounded-xl border p-4 ${
@@ -134,7 +162,7 @@ export function PoolDaysSection({ data, part, onScenario }: {
   );
 
   const poolsSorted = [...pools].sort((a, b) => dateKey(a.date) - dateKey(b.date));
-  const sortedDates = Object.keys(matchesByDate).sort((a, b) => dateKey(a) - dateKey(b));
+  const sortedDates = Object.keys(entriesByDate).sort((a, b) => dateKey(a) - dateKey(b));
   const ownerIndexFor = (d: string): number => {
     if (poolsSorted.length <= 1) return poolsSorted.length - 1;
     let idx = -1;
@@ -155,10 +183,12 @@ export function PoolDaysSection({ data, part, onScenario }: {
     return (
       <div key={d} className="space-y-3">
         <div className="flex items-baseline justify-between gap-2 px-1">
-          <div className="text-base font-bold text-white">{ddl.weekday ? `${ddl.weekday}: ` : ''}Matches</div>
+          <div className="text-base font-bold text-white">{ddl.weekday ? `${ddl.weekday}: ` : ''}Schedule</div>
           {(ddl.full || d) && <div className="text-xs text-zinc-400 shrink-0">{ddl.full || d}</div>}
         </div>
-        {matchesByDate[d].map(matchCard)}
+        {entriesByDate[d].map((entry, i) =>
+          entry.kind === 'match' ? matchCard(entry.match, i) : workCard(entry.work, `work-${i}`)
+        )}
       </div>
     );
   };
