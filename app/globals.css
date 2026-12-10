@@ -1,16 +1,42 @@
 @import "tailwindcss";
 
+/* TrueFit Volleyball design system — crisp light athletic data UI:
+   white panels on a cool off-white canvas, deep navy text, confident blue accent. */
+
+@theme {
+  /* surfaces */
+  --color-ink: #f6f8fb;      /* page background — cool off-white */
+  --color-panel: #ffffff;    /* cards */
+  --color-panel-2: #eef2f8;  /* tinted / hover surface */
+  --color-line: #dfe5ee;     /* hairline borders */
+  --color-line-hi: #bfcadb;  /* hover borders */
+
+  /* text */
+  --color-fg: #17233b;       /* primary navy */
+  --color-muted: #4f5e78;    /* secondary slate-navy */
+  --color-faint: #8b97ac;    /* captions / metadata */
+
+  /* accent */
+  --color-accent: #1e5fc2;    /* primary buttons, fills */
+  --color-accent-hi: #174a99; /* text-safe darker blue on light bg */
+
+  /* typography */
+  --font-display: var(--font-display), sans-serif;
+  --font-sans: var(--font-body), sans-serif;
+}
+
 @layer base {
   html,
   body {
-    background-color: #060b16;
+    background: var(--color-ink);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
   }
 
-  /* iOS Safari auto-zooms the entire page whenever an input or select has
-     font-size < 16px, and stays zoomed in after dismissing the picker.
-     Enforce >= 16px on mobile so tapping dropdowns/search never clips edges. */
+  /* Prevent iOS Safari involuntary page zoom when tapping inputs or selects */
   @media (max-width: 639px) {
     input,
     select,
@@ -20,9 +46,130 @@
   }
 }
 
-.season-canvas {
-  background-color: #060b16;
+.display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 0.95;
+}
+
+.heading {
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+.panel {
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(23, 35, 59, 0.05), 0 2px 8px rgba(23, 35, 59, 0.04);
+}
+
+.panel-hover {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+}
+.panel-hover:hover {
+  border-color: var(--color-line-hi);
+  box-shadow: 0 2px 4px rgba(23, 35, 59, 0.07), 0 8px 20px rgba(23, 35, 59, 0.07);
+}
+.panel-hover:active {
+  transform: scale(0.985);
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: var(--color-accent);
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.9rem;
+  padding: 0.65rem 1.2rem;
+  border-radius: 9px;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+.btn-primary:hover {
+  background: var(--color-accent-hi);
+}
+.btn-primary:active {
+  transform: scale(0.985);
+}
+.btn-primary:disabled {
+  opacity: 0.55;
+}
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  color: var(--color-fg);
+  font-weight: 600;
+  font-size: 0.8rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 9px;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+}
+.btn-ghost:hover {
+  border-color: var(--color-line-hi);
+  background: var(--color-panel-2);
+}
+.btn-ghost:active {
+  transform: scale(0.98);
+}
+
+.input {
+  width: 100%;
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: 9px;
+  padding: 0.6rem 0.85rem;
+  font-size: 0.9375rem;
+  color: var(--color-fg);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.input:focus {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px rgba(30, 95, 194, 0.15);
+}
+.input::placeholder {
+  color: var(--color-faint);
+}
+
+.monogram {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #e8eef7, var(--color-panel-2));
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--color-accent-hi);
+}
+
+.tf-canvas {
+  background-color: var(--color-ink);
   background-image:
-    radial-gradient(ellipse 80% 40% at 50% -10%, rgba(14, 165, 233, 0.14), transparent 70%),
-    radial-gradient(ellipse 60% 35% at 85% 5%, rgba(245, 158, 11, 0.07), transparent 65%);
+    radial-gradient(52rem 22rem at 82% -6%, rgba(30, 95, 194, 0.08), transparent 62%),
+    radial-gradient(36rem 18rem at -8% 10%, rgba(30, 95, 194, 0.04), transparent 60%);
 }

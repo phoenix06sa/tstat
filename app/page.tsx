@@ -42,9 +42,19 @@ function seasonLabel(datesDisplay?: string): string {
   return `${startYr}–${String((startYr + 1) % 100).padStart(2, '0')}`;
 }
 
+function teamInitials(name?: string): string {
+  const words = (name || '')
+    .replace(/\(.*?\)/g, '')
+    .split(/\s+/)
+    .filter(w => w && !['of', 'at', 'the', '&', 'vbc', 'vb'].includes(w.toLowerCase()));
+  if (words.length === 0) return 'TS';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0]}${words[1][0]}`.toUpperCase();
+}
+
 export default function Home() {
   return (
-    <Suspense fallback={<div className="min-h-screen season-canvas flex items-center justify-center text-slate-400">Loading…</div>}>
+    <Suspense fallback={<div className="min-h-screen tf-canvas flex items-center justify-center text-muted">Loading…</div>}>
       <HomeContent />
     </Suspense>
   );
@@ -486,24 +496,27 @@ function HomeContent() {
   }
 
   if (!ready) {
-    return <div className="min-h-screen season-canvas flex items-center justify-center text-slate-400">Loading…</div>;
+    return <div className="min-h-screen tf-canvas flex items-center justify-center text-muted">Loading…</div>;
   }
 
   return (
-    <div className="min-h-screen season-canvas text-slate-100 font-sans pb-8">
-      {/* Compact Sticky Top Bar — solid dark background for crisp iOS Safari sticky rendering */}
-      <div className="bg-[#090f1d] border-b border-slate-800/90 sticky top-0 z-20">
-        <div className="h-[2px] w-full bg-gradient-to-r from-sky-500 via-cyan-400 to-amber-400" />
+    <div className="min-h-screen tf-canvas text-fg font-sans pb-8">
+      {/* Compact Sticky Top Bar — crisp TrueFit white header */}
+      <div className="bg-panel border-b border-line sticky top-0 z-20 shadow-[0_1px_2px_rgba(23,35,59,0.04)]">
+        <div className="h-[3px] w-full bg-accent" />
         <div className="px-4 py-2.5">
           <div className="max-w-2xl mx-auto">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex-1 min-w-0">
-                <div className="font-bold text-white text-base sm:text-lg leading-tight truncate">
-                  {data?.team || 'Loading…'}
-                </div>
-                <div className="text-slate-400 text-xs truncate">
-                  {data?.poolName || config?.eventName || ''}
-                  {lastRefresh ? ` · ${timeAgo(lastRefresh)}` : ''}
+              <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                <span className="monogram h-9 w-9 text-sm">{teamInitials(data?.team)}</span>
+                <div className="min-w-0">
+                  <div className="heading text-fg text-base sm:text-lg truncate">
+                    {data?.team || 'Loading…'}
+                  </div>
+                  <div className="text-muted text-xs truncate">
+                    {data?.poolName || config?.eventName || ''}
+                    {lastRefresh ? ` · ${timeAgo(lastRefresh)}` : ''}
+                  </div>
                 </div>
               </div>
               <div className="flex items-center gap-1.5 sm:gap-2">
@@ -519,21 +532,21 @@ function HomeContent() {
                     setCopied(true);
                     setTimeout(() => setCopied(false), 2000);
                   }}
-                  className={`text-sm px-2.5 sm:px-3 py-2 rounded-xl border transition-all active:scale-95 shrink-0 ${copied ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-200' : 'bg-slate-800/80 hover:bg-slate-800 border-slate-700/70'}`}
+                  className={`text-sm px-2.5 sm:px-3 py-2 rounded-lg border transition-all active:scale-95 shrink-0 ${copied ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'bg-panel hover:bg-panel-2 border-line text-fg'}`}
                   title="Copy share link"
                 >
                   {copied ? '✓' : '🔗'}
                 </button>
                 <button
                   onClick={() => { setShowTournamentSwitcher(v => !v); setConfirmDeleteKey(null); }}
-                  className={`text-sm px-2.5 sm:px-3 py-2 rounded-xl border transition-all active:scale-95 shrink-0 ${showTournamentSwitcher ? 'bg-sky-500/20 border-sky-500/45 text-sky-200' : 'bg-slate-800/80 hover:bg-slate-800 border-slate-700/70'}`}
+                  className={`text-sm px-2.5 sm:px-3 py-2 rounded-lg border transition-all active:scale-95 shrink-0 ${showTournamentSwitcher ? 'bg-[#edf3fc] border-accent/40 text-accent-hi' : 'bg-panel hover:bg-panel-2 border-line text-fg'}`}
                   title="Switch tournament or team"
                 >
                   📋
                 </button>
                 <button
                   onClick={handleReconfigure}
-                  className="bg-slate-800/80 hover:bg-slate-800 border border-slate-700/70 text-sm px-2.5 sm:px-3 py-2 rounded-xl transition-all active:scale-95 shrink-0"
+                  className="bg-panel hover:bg-panel-2 border border-line text-fg text-sm px-2.5 sm:px-3 py-2 rounded-lg transition-all active:scale-95 shrink-0"
                   title="Configure event"
                 >
                   ⚙
@@ -541,7 +554,7 @@ function HomeContent() {
                 <button
                   onClick={() => fetchData(selectedTeam)}
                   disabled={loading}
-                  className="bg-slate-800/80 hover:bg-slate-800 border border-slate-700/70 disabled:opacity-40 text-sm px-2.5 sm:px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all active:scale-95 shrink-0"
+                  className="bg-panel hover:bg-panel-2 border border-line text-fg disabled:opacity-40 text-sm px-2.5 sm:px-3 py-2 rounded-lg flex items-center gap-1.5 transition-all active:scale-95 shrink-0"
                   title="Refresh"
                 >
                   <span className={loading ? 'animate-spin inline-block' : ''}>↻</span>
@@ -559,14 +572,14 @@ function HomeContent() {
                 return (b.addedAt || 0) - (a.addedAt || 0);
               });
               return (
-                <div className="mt-2.5 bg-slate-900 border border-slate-700/80 rounded-2xl p-3 space-y-2.5 shadow-2xl">
+                <div className="mt-2.5 panel p-3 space-y-2.5 shadow-lg">
                   <div className="flex items-center justify-between">
-                    <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider">
+                    <div className="eyebrow">
                       Saved Tournaments ({ordered.length})
                     </div>
                     <button
                       onClick={() => { setShowTournamentSwitcher(false); setConfirmDeleteKey(null); }}
-                      className="text-xs text-slate-400 hover:text-slate-200 px-2 py-1 rounded-lg bg-slate-800/70"
+                      className="text-xs font-medium text-muted hover:text-fg px-2.5 py-1 rounded-lg bg-panel-2"
                     >
                       Done
                     </button>
@@ -582,8 +595,8 @@ function HomeContent() {
                           key={key}
                           className={`flex items-center gap-2 p-2.5 rounded-xl border transition-colors ${
                             isCurrent
-                              ? 'bg-amber-500/12 border-amber-500/35'
-                              : 'bg-slate-800/60 border-slate-800 hover:bg-slate-800'
+                              ? 'bg-[#edf3fc] border-accent/35'
+                              : 'bg-ink border-line hover:bg-panel-2/70'
                           }`}
                         >
                           <button
@@ -595,16 +608,16 @@ function HomeContent() {
                             className="flex-1 min-w-0 text-left"
                           >
                             <div className="flex items-center gap-1.5">
-                              <span className={`text-sm font-medium truncate ${isCurrent ? 'text-amber-300' : 'text-slate-100'}`}>
+                              <span className={`text-sm font-semibold truncate ${isCurrent ? 'text-accent-hi' : 'text-fg'}`}>
                                 {t.eventName || `Event ${t.eventId.slice(0, 8)}…`}
                               </span>
                               {isCurrent && (
-                                <span className="text-[10px] font-bold uppercase tracking-wide text-amber-300 bg-amber-500/20 rounded px-1.5 py-0.5 shrink-0">
+                                <span className="text-[10px] font-bold uppercase tracking-wide text-white bg-accent rounded px-1.5 py-0.5 shrink-0">
                                   Active
                                 </span>
                               )}
                             </div>
-                            <div className="text-xs text-slate-400 truncate mt-0.5">
+                            <div className="text-xs text-muted truncate mt-0.5">
                               {t.teamName || t.teamCode}
                             </div>
                           </button>
@@ -613,13 +626,13 @@ function HomeContent() {
                             <div className="flex items-center gap-1 shrink-0">
                               <button
                                 onClick={() => removeTournament(t)}
-                                className="text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 active:scale-95 px-2.5 py-1.5 rounded-lg transition-all"
+                                className="text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 active:scale-95 px-2.5 py-1.5 rounded-lg transition-all"
                               >
                                 Delete
                               </button>
                               <button
                                 onClick={() => setConfirmDeleteKey(null)}
-                                className="text-xs text-slate-400 hover:text-slate-200 px-2 py-1.5 rounded-lg bg-slate-800"
+                                className="text-xs font-medium text-muted hover:text-fg px-2 py-1.5 rounded-lg bg-panel border border-line"
                               >
                                 Cancel
                               </button>
@@ -627,7 +640,7 @@ function HomeContent() {
                           ) : (
                             <button
                               onClick={() => setConfirmDeleteKey(key)}
-                              className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 active:scale-95 transition-all shrink-0"
+                              className="w-9 h-9 rounded-lg flex items-center justify-center text-muted hover:text-rose-600 hover:bg-rose-50 active:scale-95 transition-all shrink-0"
                               title="Remove tournament"
                               aria-label={`Remove ${t.eventName || 'tournament'}`}
                             >
@@ -645,18 +658,18 @@ function HomeContent() {
                     })}
                   </div>
 
-                  <div className="space-y-1.5 pt-1 border-t border-slate-800">
+                  <div className="space-y-1.5 pt-2 border-t border-line">
                     {config?.eventId && (
                       <button
                         onClick={handleTrackAnotherTeamInEvent}
-                        className="w-full text-center text-xs font-medium text-sky-300 hover:text-sky-200 bg-sky-500/10 py-2.5 border border-sky-500/30 rounded-xl transition-colors"
+                        className="w-full text-center text-xs font-semibold text-accent-hi bg-[#edf3fc] hover:bg-[#e2ecfa] py-2.5 border border-accent/25 rounded-lg transition-colors"
                       >
                         + Track another team in this event
                       </button>
                     )}
                     <button
                       onClick={handleReconfigure}
-                      className="w-full text-center text-xs text-slate-400 hover:text-slate-200 py-2 border border-dashed border-slate-700 rounded-xl transition-colors"
+                      className="w-full text-center text-xs font-medium text-muted hover:text-fg py-2 border border-dashed border-line-hi rounded-lg transition-colors"
                     >
                       + Add another tournament
                     </button>
@@ -669,17 +682,17 @@ function HomeContent() {
       </div>
 
       {/* Scrollable Event Context + Division Team Switcher */}
-      <div className="bg-slate-900/40 border-b border-slate-800/70 px-4 py-3">
+      <div className="bg-panel/75 border-b border-line px-4 py-3">
         <div className="max-w-2xl mx-auto space-y-2.5">
           {data && (
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="font-semibold text-white text-sm leading-snug">{data.event}</div>
-                <div className="text-slate-400 text-xs mt-0.5">
+                <div className="heading text-fg text-sm">{data.event}</div>
+                <div className="text-muted text-xs mt-0.5">
                   {[data.venue, data.dates, data.division ? `${data.division} Division` : ''].filter(Boolean).join(' · ')}
                 </div>
               </div>
-              <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-sky-300 bg-sky-500/15 border border-sky-500/30 rounded-full px-2 py-0.5 tabular-nums">
+              <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-accent-hi bg-[#edf3fc] border border-accent/20 rounded-full px-2.5 py-0.5 tnum">
                 {seasonLabel(data.dates)}
               </span>
             </div>
@@ -690,7 +703,7 @@ function HomeContent() {
               <select
                 value={selectedTeam}
                 onChange={e => handleTeamChange(e.target.value)}
-                className="w-full bg-slate-900/90 border border-slate-700/80 text-slate-100 text-sm rounded-xl px-3.5 py-2.5 pr-8 appearance-none focus:outline-none focus:border-sky-500"
+                className="input pr-8 appearance-none"
               >
                 {Object.entries(poolGroups).map(([pool, poolTeams]) => (
                   <optgroup key={pool} label={pool}>
@@ -702,7 +715,7 @@ function HomeContent() {
                   </optgroup>
                 ))}
               </select>
-              <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">▼</div>
+              <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted text-xs">▼</div>
             </div>
           )}
         </div>
@@ -710,7 +723,7 @@ function HomeContent() {
 
       <div className="max-w-2xl mx-auto px-4 py-5 space-y-5">
         {error && (
-          <div className="bg-rose-950/60 border border-rose-500/40 rounded-2xl p-4 text-rose-200 text-sm">{error}</div>
+          <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-rose-800 text-sm">{error}</div>
         )}
 
         {view === 'hub' && (() => {
@@ -718,19 +731,18 @@ function HomeContent() {
           const tiles: {
             target: View | null;
             emoji: string;
-            iconBg: string;
             title: string;
             desc: string;
             badge?: string;
             beta?: boolean;
             primary?: boolean;
           }[] = [
-            { target: 'tracker', emoji: '🏐', iconBg: 'bg-sky-500/15 border-sky-500/30', title: 'Live Tracker', desc: 'Your team: matches & bracket path', primary: true },
-            { target: 'pools', emoji: '🏟️', iconBg: 'bg-indigo-500/15 border-indigo-500/30', title: 'Division Pool Play', desc: 'Everyone’s pools & standings' },
-            { target: 'courts', emoji: '📍', iconBg: 'bg-teal-500/15 border-teal-500/30', title: 'Court Play', desc: 'Find teams by floor', beta: true },
-            { target: 'work', emoji: '🧹', iconBg: 'bg-amber-500/15 border-amber-500/30', title: 'Work Schedule', desc: 'When & where your team reffs', badge: upcomingWork ? `${upcomingWork} upcoming` : undefined },
-            { target: 'seeds', emoji: '🔢', iconBg: 'bg-violet-500/15 border-violet-500/30', title: 'Starting Seeds', desc: 'Pre-tournament overall ranking' },
-            { target: 'standings', emoji: '🏆', iconBg: 'bg-emerald-500/15 border-emerald-500/30', title: 'Final Standings', desc: data?.eventComplete ? 'Final results are in' : 'Posts at end of tournament' },
+            { target: 'tracker', emoji: '🏐', title: 'Live Tracker', desc: 'Your team: matches & bracket path', primary: true },
+            { target: 'pools', emoji: '🏟️', title: 'Division Pool Play', desc: 'Everyone’s pools & standings' },
+            { target: 'courts', emoji: '📍', title: 'Court Play', desc: 'Find teams by floor', beta: true },
+            { target: 'work', emoji: '🧹', title: 'Work Schedule', desc: 'When & where your team reffs', badge: upcomingWork ? `${upcomingWork} upcoming` : undefined },
+            { target: 'seeds', emoji: '🔢', title: 'Starting Seeds', desc: 'Pre-tournament overall ranking' },
+            { target: 'standings', emoji: '🏆', title: 'Final Standings', desc: data?.eventComplete ? 'Final results are in' : 'Posts at end of tournament' },
           ];
           return (
             <div className="space-y-4">
@@ -741,22 +753,22 @@ function HomeContent() {
                     key={t.title}
                     onClick={() => t.target && openView(t.target)}
                     disabled={!t.target}
-                    className={`text-left bg-slate-900/85 rounded-2xl border ring-1 ring-white/[0.03] p-4 min-h-32 flex flex-col transition-all ${
-                      t.primary ? 'border-sky-500/35' : 'border-slate-800/90'
-                    } ${t.target ? 'hover:bg-slate-800/80 hover:border-slate-700 active:scale-[0.98]' : 'opacity-50 cursor-default'}`}
+                    className={`text-left panel p-4 min-h-32 flex flex-col ${
+                      t.primary ? '!border-accent/35' : ''
+                    } ${t.target ? 'panel-hover' : 'opacity-50 cursor-default'}`}
                   >
-                    <div className={`w-10 h-10 rounded-xl border flex items-center justify-center text-xl mb-2.5 ${t.iconBg}`}>
+                    <div className={`monogram w-10 h-10 text-xl mb-2.5 ${t.primary ? '!border-accent/30 !bg-[#edf3fc]' : ''}`}>
                       {t.emoji}
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <div className="font-semibold text-white text-sm">{t.title}</div>
+                      <div className={`heading text-sm ${t.primary ? 'text-accent-hi' : 'text-fg'}`}>{t.title}</div>
                       {t.beta && (
-                        <span className="text-[10px] font-bold uppercase tracking-wide text-amber-300 bg-amber-500/15 border border-amber-500/30 rounded-md px-1 py-0.5 leading-none">Beta</span>
+                        <span className="text-[10px] font-bold uppercase tracking-wide text-amber-800 bg-amber-50 border border-amber-200 rounded px-1 py-0.5 leading-none">Beta</span>
                       )}
                     </div>
-                    <div className="text-slate-400 text-xs mt-0.5 flex-1 leading-snug">{t.desc}</div>
+                    <div className="text-muted text-xs mt-1 flex-1 leading-snug">{t.desc}</div>
                     {t.badge && (
-                      <div className="mt-2 self-start inline-block text-[11px] font-semibold text-amber-300 bg-amber-500/15 border border-amber-500/30 rounded-md px-1.5 py-0.5">
+                      <div className="mt-2 self-start inline-block text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-1.5 py-0.5">
                         {t.badge}
                       </div>
                     )}
@@ -771,14 +783,14 @@ function HomeContent() {
         {view !== 'hub' && (
           <button
             onClick={backToHub}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-100 bg-slate-900/90 hover:bg-slate-800 active:scale-95 border border-slate-700/80 rounded-xl px-3.5 py-2 transition-all shadow-sm"
+            className="btn-ghost !py-2 !px-3.5 !text-sm"
           >
             <span className="text-base leading-none">←</span> Home
           </button>
         )}
 
         {view !== 'hub' && loading && !data && (
-          <div className="flex items-center justify-center py-20 text-slate-400">
+          <div className="flex items-center justify-center py-20 text-muted">
             Loading tournament data…
           </div>
         )}
@@ -797,9 +809,9 @@ function HomeContent() {
               })}
             />
             <PoolDaysSection data={data} part="earlier" onScenario={setScenarioPool} />
-            <div className="text-center text-slate-500 text-xs pb-4 space-y-1">
+            <div className="text-center text-faint text-xs pb-4 space-y-1">
               <div>{data.team} · {data.division} · Auto-refreshes every 90s</div>
-              <div className="text-slate-600">{seasonLabel(data.dates)} Season</div>
+              <div>{seasonLabel(data.dates)} Season</div>
             </div>
           </>
         )}

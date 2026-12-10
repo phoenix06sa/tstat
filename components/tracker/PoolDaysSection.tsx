@@ -5,15 +5,15 @@ import { dateKey, splitDateLabel } from './types';
 
 export function SetScores({ sets, hasScores, eventComplete }: { sets: SetScore[]; hasScores: boolean; eventComplete?: boolean }) {
   const emptyLabel = eventComplete ? 'No result recorded' : 'No scores yet';
-  if (!hasScores) return <span className="text-slate-400 text-sm">{emptyLabel}</span>;
+  if (!hasScores) return <span className="text-faint text-sm">{emptyLabel}</span>;
   const played = sets.filter(s => s.us !== null && s.them !== null);
-  if (!played.length) return <span className="text-slate-400 text-sm">{emptyLabel}</span>;
+  if (!played.length) return <span className="text-faint text-sm">{emptyLabel}</span>;
   return (
     <div className="flex gap-2 mt-1.5">
       {played.map((s, i) => {
         const weWon = (s.us ?? 0) > (s.them ?? 0);
         return (
-          <span key={i} className={`text-sm font-mono tabular-nums px-2 py-0.5 rounded-md ${weWon ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'}`}>
+          <span key={i} className={`text-sm font-mono font-semibold tnum px-2 py-0.5 rounded-md border ${weWon ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
             {s.us}-{s.them}
           </span>
         );
@@ -63,60 +63,60 @@ export function PoolDaysSection({ data, part, onScenario }: {
   const year = (data.dates.match(/\b(20\d{2})\b/) || [])[1] || '';
 
   const workCard = (w: WorkAssignment, key: string) => (
-    <div key={key} className="bg-amber-950/25 rounded-2xl border border-amber-500/30 px-4 py-3 flex items-center justify-between gap-3">
+    <div key={key} className="bg-amber-50/80 rounded-xl border border-amber-200 px-4 py-3 flex items-center justify-between gap-3">
       <div className="min-w-0">
         <div className="flex items-center gap-2 mb-0.5 flex-wrap">
-          <span className="text-[11px] font-bold uppercase tracking-wide bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded-md">🧹 Work / Ref</span>
-          {w.time && <span className="text-xs text-slate-200 font-mono tabular-nums">{w.time}</span>}
-          {w.court && <span className="text-xs text-slate-400">{w.court}</span>}
+          <span className="text-[11px] font-bold uppercase tracking-wide bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-md">🧹 Work / Ref</span>
+          {w.time && <span className="text-xs text-fg font-mono font-medium tnum">{w.time}</span>}
+          {w.court && <span className="text-xs text-muted">{w.court}</span>}
         </div>
-        <div className="text-sm text-amber-100/90 font-medium truncate">{w.play || 'Work Assignment'}</div>
+        <div className="text-sm text-amber-950 font-medium truncate">{w.play || 'Work Assignment'}</div>
       </div>
     </div>
   );
 
   const matchCard = (m: PoolMatch, i: number) => (
-    <div key={i} className={`bg-slate-900/85 rounded-2xl border ring-1 ring-white/[0.03] p-4 ${
-      m.weWon === true ? 'border-emerald-500/40' :
-      m.weWon === false ? 'border-rose-500/35' : 'border-slate-800/90'
+    <div key={i} className={`panel p-4 ${
+      m.weWon === true ? '!border-emerald-300 border-l-4 !border-l-emerald-500' :
+      m.weWon === false ? '!border-rose-300 border-l-4 !border-l-rose-500' : ''
     }`}>
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1">
           <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <span className="text-xs text-slate-400 font-mono">{m.matchName}</span>
-            <span className="text-xs text-slate-300 font-mono tabular-nums">{m.time}</span>
-            <span className="text-xs text-slate-400">{m.court}</span>
-            {m.isPoolPlay && <span className="text-[11px] bg-sky-500/15 text-sky-300 border border-sky-500/25 px-1.5 py-0.5 rounded-md">Pool</span>}
-            {!m.isPoolPlay && <span className="text-[11px] bg-purple-500/15 text-purple-300 border border-purple-500/25 px-1.5 py-0.5 rounded-md">Bracket</span>}
+            <span className="text-xs text-muted font-mono">{m.matchName}</span>
+            <span className="text-xs text-fg font-mono font-medium tnum">{m.time}</span>
+            <span className="text-xs text-muted">{m.court}</span>
+            {m.isPoolPlay && <span className="text-[11px] font-medium bg-[#edf3fc] text-accent-hi border border-accent/20 px-1.5 py-0.5 rounded-md">Pool</span>}
+            {!m.isPoolPlay && <span className="text-[11px] font-medium bg-violet-50 text-violet-700 border border-violet-200 px-1.5 py-0.5 rounded-md">Bracket</span>}
           </div>
           {(m.opponent || '').trim()
-            ? <div className="font-semibold text-white text-base">vs {m.opponent}</div>
-            : <div className="font-semibold text-slate-400 italic text-base">Opponent TBD</div>}
+            ? <div className="heading text-fg text-base">vs {m.opponent}</div>
+            : <div className="font-semibold text-faint italic text-base">Opponent TBD</div>}
           <SetScores sets={m.sets} hasScores={m.hasScores} eventComplete={data.eventComplete} />
         </div>
         {m.weWon !== null && (
-          <div className={`text-xs font-bold px-2.5 py-1 rounded-lg shrink-0 ${m.weWon ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'}`}>
+          <div className={`text-xs font-bold px-2.5 py-1 rounded-lg border shrink-0 ${m.weWon ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
             {m.weWon ? 'WIN' : 'LOSS'}
           </div>
         )}
       </div>
-      {m.workTeam && <div className="mt-2.5 text-xs text-slate-400 border-t border-slate-800 pt-2">Work: {m.workTeam}</div>}
+      {m.workTeam && <div className="mt-2.5 text-xs text-muted border-t border-line pt-2">Work: {m.workTeam}</div>}
     </div>
   );
 
   const standingsTable = (pool: PoolInfo, dl: { weekday: string; full: string }) => (
-    <div className="bg-slate-900/85 rounded-2xl border border-slate-800/90 ring-1 ring-white/[0.03] overflow-x-auto shadow-md shadow-black/20">
-      <div className="px-4 py-3.5 border-b border-slate-800">
+    <div className="panel overflow-x-auto">
+      <div className="px-4 py-3.5 border-b border-line">
         <div className="flex items-baseline justify-between gap-2">
-          <div className="text-base font-bold text-white">{dl.weekday ? `${dl.weekday}: ` : ''}Pool Standings</div>
-          {dl.full && <div className="text-xs text-slate-400 shrink-0">{dl.full}</div>}
+          <div className="heading text-base text-fg">{dl.weekday ? `${dl.weekday}: ` : ''}Pool Standings</div>
+          {dl.full && <div className="text-xs text-muted shrink-0">{dl.full}</div>}
         </div>
-        <div className="text-slate-200 text-sm mt-0.5">{pool.poolName}</div>
-        <div className="text-slate-400 text-xs">{pool.poolCourt}</div>
+        <div className="text-fg text-sm font-medium mt-0.5">{pool.poolName}</div>
+        <div className="text-muted text-xs">{pool.poolCourt}</div>
         {pool.standings.some(s => s.isUs) && (
           <button
             onClick={() => onScenario(pool)}
-            className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 bg-amber-500/15 hover:bg-amber-500/25 active:scale-[0.98] border border-amber-500/30 rounded-xl px-3 py-1.5 transition-all"
+            className="mt-2.5 btn-ghost !py-1.5 !px-3 !text-xs !text-accent-hi !border-accent/25 !bg-[#edf3fc] hover:!bg-[#e2ecfa]"
           >
             📊 What it takes to place
           </button>
@@ -124,35 +124,35 @@ export function PoolDaysSection({ data, part, onScenario }: {
       </div>
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-slate-400 text-xs border-b border-slate-800 bg-slate-950/30">
-            <th className="text-left px-4 py-2">Team</th>
-            <th className="text-center px-2 py-2">M W-L</th>
-            <th className="text-center px-2 py-2">S W-L</th>
-            <th className="text-center px-2 py-2">Rank</th>
+          <tr className="eyebrow border-b border-line bg-ink">
+            <th className="text-left px-4 py-2 font-semibold">Team</th>
+            <th className="text-center px-2 py-2 font-semibold">M W-L</th>
+            <th className="text-center px-2 py-2 font-semibold">S W-L</th>
+            <th className="text-center px-2 py-2 font-semibold">Rank</th>
           </tr>
         </thead>
         <tbody>
           {pool.standings.map((s, i) => (
-            <tr key={i} className={`border-b border-slate-800/80 last:border-0 ${s.isUs ? 'bg-amber-500/10' : ''}`}>
+            <tr key={i} className={`border-b border-line last:border-0 ${s.isUs ? 'bg-[#edf3fc]' : ''}`}>
               <td className="px-4 py-3">
-                <div className={`font-medium ${s.isUs ? 'text-amber-300' : 'text-slate-100'}`}>
+                <div className={`font-medium ${s.isUs ? 'text-accent-hi font-semibold' : 'text-fg'}`}>
                   {s.teamName}
                 </div>
-                {s.displayCode && <div className="text-slate-500 text-xs">{s.displayCode}</div>}
+                {s.displayCode && <div className="text-faint text-xs">{s.displayCode}</div>}
                 {s.tiebreaker && (s.matchesWon + s.matchesLost) > 0 && (
-                  <div className={`text-xs mt-0.5 ${s.isUs ? 'text-amber-400/90' : 'text-slate-400'}`}>
+                  <div className={`text-xs mt-0.5 ${s.isUs ? 'text-accent-hi/80' : 'text-muted'}`}>
                     ↑ {s.tiebreaker}
                   </div>
                 )}
               </td>
-              <td className="text-center px-2 py-3 text-slate-200 font-mono tabular-nums">{s.matchesWon}-{s.matchesLost}</td>
-              <td className="text-center px-2 py-3 text-slate-300 font-mono tabular-nums">{s.setsWon}-{s.setsLost}</td>
+              <td className="text-center px-2 py-3 text-fg font-mono font-medium tnum">{s.matchesWon}-{s.matchesLost}</td>
+              <td className="text-center px-2 py-3 text-muted font-mono tnum">{s.setsWon}-{s.setsLost}</td>
               <td className="text-center px-2 py-3">
                 {s.finishRank ? (
-                  <span className={`rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ${s.isUs ? 'bg-amber-500/25 text-amber-200 border border-amber-500/35' : 'bg-slate-800 text-slate-200'}`}>
+                  <span className={`rounded-md px-2 py-0.5 text-xs font-bold tnum ${s.isUs ? 'bg-accent text-white' : 'bg-panel-2 text-fg border border-line'}`}>
                     {s.finishRankText || `#${s.finishRank}`}
                   </span>
-                ) : <span className="text-slate-500 text-xs">—</span>}
+                ) : <span className="text-faint text-xs">—</span>}
               </td>
             </tr>
           ))}
@@ -183,8 +183,8 @@ export function PoolDaysSection({ data, part, onScenario }: {
     return (
       <div key={d} className="space-y-3">
         <div className="flex items-baseline justify-between gap-2 px-1">
-          <div className="text-base font-bold text-white">{ddl.weekday ? `${ddl.weekday}: ` : ''}Schedule</div>
-          {(ddl.full || d) && <div className="text-xs text-slate-400 shrink-0">{ddl.full || d}</div>}
+          <div className="heading text-base text-fg">{ddl.weekday ? `${ddl.weekday}: ` : ''}Schedule</div>
+          {(ddl.full || d) && <div className="text-xs text-muted shrink-0">{ddl.full || d}</div>}
         </div>
         {entriesByDate[d].map((entry, i) =>
           entry.kind === 'match' ? matchCard(entry.match, i) : workCard(entry.work, `work-${i}`)
@@ -224,8 +224,8 @@ export function PoolDaysSection({ data, part, onScenario }: {
     return (
       <div>
         <div className="flex items-center gap-2 px-1 mb-3">
-          <span className="text-xs font-bold uppercase tracking-widest text-slate-500">Earlier days</span>
-          <div className="h-px flex-1 bg-slate-800" />
+          <span className="eyebrow">Earlier days</span>
+          <div className="h-px flex-1 bg-line" />
         </div>
         <div className="space-y-6">{earlier.map(i => renderPool(poolsSorted[i], i))}</div>
       </div>
@@ -237,9 +237,9 @@ export function PoolDaysSection({ data, part, onScenario }: {
     <>
       <div>
         <div className="flex items-center gap-2 px-1 mb-3">
-          <span className="text-xs font-bold uppercase tracking-widest text-emerald-400">🟢 Today &amp; Upcoming</span>
-          <span className="text-xs text-slate-400">{todayLabel}</span>
-          <div className="h-px flex-1 bg-emerald-900/60" />
+          <span className="eyebrow !text-emerald-700">🟢 Today &amp; Upcoming</span>
+          <span className="text-xs text-muted">{todayLabel}</span>
+          <div className="h-px flex-1 bg-emerald-200" />
         </div>
         {todayAndFuture.length > 0 && (
           <div className="space-y-6">{todayAndFuture.map(i => renderPool(poolsSorted[i], i))}</div>

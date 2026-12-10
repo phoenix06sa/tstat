@@ -29,7 +29,7 @@ function fmtRange(start: string, end: string): string {
 
 export default function SetupPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen season-canvas flex items-center justify-center text-slate-400">Loading…</div>}>
+    <Suspense fallback={<div className="min-h-screen tf-canvas flex items-center justify-center text-muted">Loading…</div>}>
       <SetupPageContent />
     </Suspense>
   );
@@ -301,23 +301,24 @@ function SetupPageContent() {
   };
 
   return (
-    <div className="min-h-screen season-canvas text-slate-100 font-sans flex items-center justify-center p-4">
+    <div className="min-h-screen tf-canvas text-fg font-sans flex items-center justify-center p-4">
       <div className="max-w-md w-full">
-        <div className="bg-slate-900/90 rounded-2xl border border-slate-800/90 ring-1 ring-white/[0.04] shadow-2xl shadow-black/40 overflow-hidden">
-          <div className="h-[2px] w-full bg-gradient-to-r from-sky-500 via-cyan-400 to-amber-400" />
+        <div className="panel overflow-hidden">
+          <div className="h-[3px] w-full bg-accent" />
           <div className="p-6 space-y-6">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-sky-300 bg-sky-500/15 border border-sky-500/30 rounded-full px-2.5 py-0.5 mb-2">
-              2026–27 Season
+            <div className="flex items-center gap-2.5 mb-3">
+              <span className="monogram h-8 w-8 text-sm">TS</span>
+              <span className="eyebrow !text-accent-hi">2026–27 Season</span>
             </div>
-            <h1 className="text-2xl font-bold text-white mb-1">Tournament Tracker Setup</h1>
-            <p className="text-slate-400 text-sm">Search for your tournament, or paste its AES link</p>
+            <h1 className="heading text-2xl text-fg mb-1">Tournament Tracker Setup</h1>
+            <p className="text-muted text-sm">Search for your tournament, or paste its AES link</p>
           </div>
 
           {step === 'event' && (
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-2">
+                <label className="block text-sm font-medium text-fg mb-1.5">
                   Search tournaments
                 </label>
                 <input
@@ -326,7 +327,7 @@ function SetupPageContent() {
                   onChange={e => setQuery(e.target.value)}
                   placeholder="e.g. South Texas Power League"
                   autoFocus
-                  className="w-full bg-slate-800/80 border border-slate-700/80 text-slate-100 text-sm rounded-xl px-4 py-3 focus:outline-none focus:border-sky-500 placeholder-slate-500"
+                  className="input"
                 />
               </div>
 
@@ -334,20 +335,20 @@ function SetupPageContent() {
               {query.trim().length >= 2 && (
                 <div className="space-y-2 max-h-80 overflow-y-auto">
                   {searching && results.length === 0 && (
-                    <div className="text-slate-500 text-sm py-2 text-center">Searching…</div>
+                    <div className="text-faint text-sm py-2 text-center">Searching…</div>
                   )}
                   {!searching && results.length === 0 && (
-                    <div className="text-slate-500 text-sm py-2 text-center">No tournaments found</div>
+                    <div className="text-faint text-sm py-2 text-center">No tournaments found</div>
                   )}
                   {results.map(ev => (
                     <button
                       key={ev.eventId}
                       onClick={() => pickEvent(ev)}
                       disabled={loading}
-                      className="w-full text-left bg-slate-800/70 hover:bg-slate-800 active:scale-[0.99] disabled:opacity-50 border border-slate-700/70 rounded-xl px-4 py-3 transition-all"
+                      className="w-full text-left bg-ink hover:bg-panel-2 active:scale-[0.99] disabled:opacity-50 border border-line hover:border-line-hi rounded-xl px-4 py-3 transition-all"
                     >
-                      <div className="text-sm font-medium text-slate-100">{ev.name}</div>
-                      <div className="text-xs text-slate-400 mt-0.5">
+                      <div className="text-sm font-semibold text-fg">{ev.name}</div>
+                      <div className="text-xs text-muted mt-0.5">
                         {fmtRange(ev.startDate, ev.endDate)}
                         {ev.location ? ` · ${ev.location}` : ''}
                         {ev.isPast ? ' · past' : ''}
@@ -358,32 +359,32 @@ function SetupPageContent() {
               )}
 
               {error && (
-                <div className="bg-rose-950/60 border border-rose-500/40 rounded-xl p-3 text-rose-200 text-sm">{error}</div>
+                <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-rose-800 text-sm">{error}</div>
               )}
 
               {/* Paste-a-URL fallback */}
-              <div className="pt-2 border-t border-slate-800">
+              <div className="pt-2 border-t border-line">
                 {!showUrl ? (
                   <button
                     onClick={() => setShowUrl(true)}
-                    className="text-slate-400 hover:text-slate-200 text-sm"
+                    className="text-accent-hi hover:underline text-sm font-medium"
                   >
                     Or paste an AES event URL →
                   </button>
                 ) : (
                   <div className="space-y-2">
-                    <label className="block text-sm font-medium text-slate-300">Event URL</label>
+                    <label className="block text-sm font-medium text-fg">Event URL</label>
                     <input
                       type="text"
                       value={eventUrl}
                       onChange={e => setEventUrl(e.target.value)}
                       placeholder="https://www.advancedeventsystems.com/events/46742"
-                      className="w-full bg-slate-800/80 border border-slate-700/80 text-slate-100 text-sm rounded-xl px-4 py-3 focus:outline-none focus:border-sky-500 placeholder-slate-500"
+                      className="input"
                     />
                     <button
                       onClick={continueFromUrl}
                       disabled={loading || !eventUrl}
-                      className="w-full bg-sky-600 hover:bg-sky-500 active:scale-[0.99] disabled:bg-slate-800 disabled:text-slate-500 text-white font-semibold py-3 rounded-xl transition-all"
+                      className="btn-primary w-full"
                     >
                       {loading ? 'Loading…' : 'Continue'}
                     </button>
@@ -395,19 +396,19 @@ function SetupPageContent() {
 
           {step === 'division' && (
             <div className="space-y-4">
-              <div className="text-sm text-slate-400 bg-slate-800/70 border border-slate-700/70 rounded-xl p-3">
-                <div className="font-medium text-slate-100">{eventName}</div>
-                <div className="text-xs text-slate-400">{divisions.length} divisions</div>
+              <div className="text-sm text-muted bg-ink border border-line rounded-xl p-3">
+                <div className="font-semibold text-fg">{eventName}</div>
+                <div className="text-xs text-muted">{divisions.length} divisions</div>
               </div>
 
               {!teamSearchMode ? (
                 <>
                   <div>
-                    <label className="block text-sm font-medium text-slate-300 mb-2">Division</label>
+                    <label className="block text-sm font-medium text-fg mb-1.5">Division</label>
                     <select
                       value={divisionId}
                       onChange={e => setDivisionId(e.target.value)}
-                      className="w-full bg-slate-800/80 border border-slate-700/80 text-slate-100 text-sm rounded-xl px-4 py-3 focus:outline-none focus:border-sky-500"
+                      className="input"
                     >
                       <option value="">-- Select a division --</option>
                       {divisions.map(d => (
@@ -417,21 +418,21 @@ function SetupPageContent() {
                   </div>
 
                   {error && (
-                    <div className="bg-rose-950/60 border border-rose-500/40 rounded-xl p-3 text-rose-200 text-sm">{error}</div>
+                    <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-rose-800 text-sm">{error}</div>
                   )}
 
                   <button
                     onClick={() => divisionId && loadTeams(eventId, divisionId)}
                     disabled={loading || !divisionId}
-                    className="w-full bg-sky-600 hover:bg-sky-500 active:scale-[0.99] disabled:bg-slate-800 disabled:text-slate-500 text-white font-semibold py-3 rounded-xl transition-all"
+                    className="btn-primary w-full"
                   >
                     {loading ? 'Loading teams…' : 'Continue'}
                   </button>
 
-                  <div className="pt-2 border-t border-slate-800">
+                  <div className="pt-2 border-t border-line">
                     <button
                       onClick={enterTeamSearch}
-                      className="text-slate-400 hover:text-slate-200 text-sm"
+                      className="text-accent-hi hover:underline text-sm font-medium"
                     >
                       Don&apos;t know the division? Search by team name →
                     </button>
@@ -440,8 +441,8 @@ function SetupPageContent() {
               ) : (
                 <>
                   <div>
-                    <label className="block text-base font-bold text-white mb-1">Search for your team</label>
-                    <p className="text-xs text-slate-400 mb-2">
+                    <label className="block heading text-base text-fg mb-1">Search for your team</label>
+                    <p className="text-xs text-muted mb-2">
                       Type a team name — we search all {divisions.length} divisions and pick the right one for you.
                     </p>
                     <input
@@ -450,16 +451,16 @@ function SetupPageContent() {
                       onChange={e => setTeamQuery(e.target.value)}
                       placeholder="e.g. Austin Select 15-1"
                       autoFocus
-                      className="w-full bg-slate-800/80 border border-slate-700/80 text-slate-100 text-sm rounded-xl px-4 py-3 focus:outline-none focus:border-sky-500 placeholder-slate-500"
+                      className="input"
                     />
                   </div>
 
                   {error && (
-                    <div className="bg-rose-950/60 border border-rose-500/40 rounded-xl p-3 text-rose-200 text-sm">{error}</div>
+                    <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-rose-800 text-sm">{error}</div>
                   )}
 
                   {loadingAllTeams ? (
-                    <div className="text-slate-400 text-sm py-2 text-center">
+                    <div className="text-muted text-sm py-2 text-center">
                       Loading teams across {divisions.length} divisions…
                     </div>
                   ) : teamQuery.trim().length >= 2 && (() => {
@@ -468,7 +469,7 @@ function SetupPageContent() {
                       .filter(t => (t.teamName || '').toLowerCase().includes(q) || (t.club || '').toLowerCase().includes(q))
                       .slice(0, 40);
                     if (matches.length === 0) {
-                      return <div className="text-slate-500 text-sm py-2 text-center">No teams match “{teamQuery.trim()}”</div>;
+                      return <div className="text-faint text-sm py-2 text-center">No teams match “{teamQuery.trim()}”</div>;
                     }
                     return (
                       <div className="space-y-2 max-h-80 overflow-y-auto">
@@ -476,20 +477,20 @@ function SetupPageContent() {
                           <button
                             key={`${t.divisionId}-${t.teamCode}`}
                             onClick={() => pickTeamAcrossDivisions(t)}
-                            className="w-full text-left bg-slate-800/70 hover:bg-slate-800 active:scale-[0.99] border border-slate-700/70 rounded-xl px-4 py-3 transition-all"
+                            className="w-full text-left bg-ink hover:bg-panel-2 active:scale-[0.99] border border-line hover:border-line-hi rounded-xl px-4 py-3 transition-all"
                           >
-                            <div className="text-sm font-medium text-slate-100">{t.teamName}</div>
-                            <div className="text-xs text-slate-400 mt-0.5">{t.divisionName}{t.displayCode ? ` · ${t.displayCode}` : ''}</div>
+                            <div className="text-sm font-semibold text-fg">{t.teamName}</div>
+                            <div className="text-xs text-muted mt-0.5">{t.divisionName}{t.displayCode ? ` · ${t.displayCode}` : ''}</div>
                           </button>
                         ))}
                       </div>
                     );
                   })()}
 
-                  <div className="pt-2 border-t border-slate-800">
+                  <div className="pt-2 border-t border-line">
                     <button
                       onClick={() => { setTeamSearchMode(false); setError(''); }}
-                      className="text-slate-400 hover:text-slate-200 text-sm"
+                      className="text-muted hover:text-fg text-sm"
                     >
                       ← Pick a division from the list instead
                     </button>
@@ -499,7 +500,7 @@ function SetupPageContent() {
 
               <button
                 onClick={() => { setStep('event'); setTeamSearchMode(false); setError(''); }}
-                className="w-full text-slate-400 hover:text-slate-200 text-sm py-2"
+                className="w-full text-muted hover:text-fg text-sm py-2"
               >
                 ← Back to search
               </button>
@@ -509,13 +510,13 @@ function SetupPageContent() {
           {step === 'team' && (
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-2">
+                <label className="block text-sm font-medium text-fg mb-1.5">
                   Default Team
                 </label>
                 <select
                   value={selectedTeam}
                   onChange={e => setSelectedTeam(e.target.value)}
-                  className="w-full bg-slate-800/80 border border-slate-700/80 text-slate-100 text-sm rounded-xl px-4 py-3 focus:outline-none focus:border-sky-500"
+                  className="input"
                 >
                   <option value="">-- Select a team (optional) --</option>
                   {teams.map(t => (
@@ -524,34 +525,34 @@ function SetupPageContent() {
                     </option>
                   ))}
                 </select>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-faint mt-1">
                   This team will be selected by default on the tracker
                 </p>
               </div>
 
-              <div className="text-sm text-slate-400 bg-slate-800/70 border border-slate-700/70 rounded-xl p-3">
-                <div className="font-medium text-slate-100 mb-1">Event: {eventName}</div>
+              <div className="text-sm text-muted bg-ink border border-line rounded-xl p-3">
+                <div className="font-semibold text-fg mb-0.5">Event: {eventName}</div>
                 <div className="text-xs">{teams.length} teams found</div>
               </div>
 
               <button
                 onClick={handleSave}
                 disabled={!selectedTeam}
-                className="w-full bg-sky-600 hover:bg-sky-500 active:scale-[0.99] disabled:bg-slate-800 disabled:text-slate-500 text-white font-semibold py-3 rounded-xl transition-all"
+                className="btn-primary w-full"
               >
-                Save & Continue
+                Save &amp; Continue
               </button>
 
               <button
                 onClick={handleSkipTeam}
-                className="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium py-3 rounded-xl transition-colors"
+                className="btn-ghost w-full !py-2.5 !text-sm"
               >
                 Skip (select team later)
               </button>
 
               <button
                 onClick={() => { setStep(divisions.length > 1 ? 'division' : 'event'); setError(''); }}
-                className="w-full text-slate-400 hover:text-slate-200 text-sm py-2"
+                className="w-full text-muted hover:text-fg text-sm py-2"
               >
                 ← Back
               </button>
@@ -560,9 +561,9 @@ function SetupPageContent() {
 
           {step === 'done' && (
             <div className="text-center py-8">
-              <div className="text-4xl mb-4 text-emerald-400">✓</div>
-              <div className="text-lg font-medium text-white mb-2">Configuration Saved</div>
-              <div className="text-slate-400 text-sm">Redirecting to tracker…</div>
+              <div className="text-4xl mb-4 text-emerald-600">✓</div>
+              <div className="heading text-lg text-fg mb-2">Configuration Saved</div>
+              <div className="text-muted text-sm">Redirecting to tracker…</div>
             </div>
           )}
           </div>
@@ -571,7 +572,7 @@ function SetupPageContent() {
         <div className="mt-4 text-center">
           <button
             onClick={() => router.push('/')}
-            className="text-slate-500 hover:text-slate-300 text-sm underline"
+            className="text-muted hover:text-fg text-sm underline"
           >
             Cancel
           </button>

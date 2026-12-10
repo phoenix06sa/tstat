@@ -43,18 +43,14 @@ export function ScheduleActions({
     URL.revokeObjectURL(url);
   };
 
-  const btnCls = compact
-    ? 'text-xs font-medium px-3 py-2 rounded-xl border transition-all active:scale-[0.97] inline-flex items-center gap-1.5'
-    : 'text-xs font-medium px-3.5 py-2 rounded-xl border transition-all active:scale-[0.97] inline-flex items-center gap-1.5';
+  const pad = compact ? 'px-3 py-1.5 text-xs' : 'px-3.5 py-2 text-xs';
 
   return (
     <div className="flex flex-wrap gap-2">
       <button
         onClick={handleCopySchedule}
-        className={`${btnCls} ${
-          copiedSched
-            ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-200'
-            : 'bg-slate-800/80 hover:bg-slate-800 border-slate-700/80 text-slate-200'
+        className={`btn-ghost ${pad} ${
+          copiedSched ? '!bg-emerald-50 !border-emerald-300 !text-emerald-800' : ''
         }`}
       >
         <span>{copiedSched ? '✓' : '📋'}</span>
@@ -62,7 +58,7 @@ export function ScheduleActions({
       </button>
       <button
         onClick={handleDownloadIcs}
-        className={`${btnCls} bg-slate-800/80 hover:bg-slate-800 border-slate-700/80 text-slate-200`}
+        className={`btn-ghost ${pad}`}
       >
         <span>📅</span>
         <span>Add to calendar</span>
@@ -104,26 +100,26 @@ export function HubSummary({
 
   if (ourFinal) {
     return (
-      <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-amber-950/35 rounded-2xl border border-amber-500/35 shadow-lg shadow-black/30 p-4 space-y-3">
+      <div className="panel border-l-4 border-l-accent p-4 space-y-3">
         <button onClick={() => onOpenView('standings')} className="w-full text-left group active:opacity-80">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">🏆 Tournament Complete</span>
-            <span className="text-xs text-slate-400 group-hover:text-slate-200">Final Standings →</span>
+            <span className="eyebrow text-accent-hi">🏆 Tournament Complete</span>
+            <span className="text-xs font-medium text-accent-hi group-hover:underline">Final Standings →</span>
           </div>
-          <div className="mt-1.5 flex items-baseline gap-2 flex-wrap">
-            <span className="text-xl font-bold text-white tabular-nums">
-              Finished {ourFinal.tied ? 'T-' : ''}#{ourFinal.overallRank}
-              {data.totalTeams > 0 ? ` of ${data.totalTeams}` : ''}
+          <div className="mt-1.5 flex items-baseline gap-2.5 flex-wrap">
+            <span className="display text-3xl text-fg tnum">
+              {ourFinal.tied ? 'T-' : ''}#{ourFinal.overallRank}
+              {data.totalTeams > 0 ? <span className="text-xl text-muted"> / {data.totalTeams}</span> : ''}
             </span>
             {scoredMatches.length > 0 && (
-              <span className="text-xs font-mono tabular-nums text-amber-200/80 bg-amber-500/15 border border-amber-500/30 rounded-md px-1.5 py-0.5">
+              <span className="text-xs font-semibold font-mono tnum text-accent-hi bg-panel-2 border border-line rounded-md px-2 py-0.5">
                 {totalW}W–{totalL}L
               </span>
             )}
           </div>
-          <div className="text-xs text-slate-400 mt-0.5">{ourFinal.bracket}</div>
+          <div className="text-xs text-muted mt-0.5">{ourFinal.bracket}</div>
         </button>
-        <div className="pt-2.5 border-t border-slate-800/80">
+        <div className="pt-2.5 border-t border-line">
           <ScheduleActions data={data} shareUrl={shareUrl} compact />
         </div>
       </div>
@@ -131,40 +127,40 @@ export function HubSummary({
   }
 
   return (
-    <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-sky-950/35 rounded-2xl border border-sky-500/25 ring-1 ring-white/[0.04] shadow-lg shadow-black/30 p-4 space-y-3">
+    <div className="panel border-l-4 border-l-accent p-4 space-y-3">
       {workBeforeMatch && nextWork ? (
         <button onClick={() => onOpenView('work')} className="w-full text-left group active:opacity-80">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+            <span className="inline-flex items-center gap-1.5 eyebrow !text-amber-700">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
               Next Up · Work Duty
             </span>
-            <span className="text-xs text-slate-400 group-hover:text-slate-200">Work Schedule →</span>
+            <span className="text-xs font-medium text-accent-hi group-hover:underline">Work Schedule →</span>
           </div>
-          <div className="mt-1.5 text-lg font-bold text-white tabular-nums">
+          <div className="mt-1.5 heading text-lg text-fg tnum">
             {[nextWork.date, nextWork.time].filter(Boolean).join(' · ') || 'Scheduled'}
           </div>
-          <div className="text-xs text-slate-300 mt-0.5">
+          <div className="text-xs text-muted mt-0.5">
             {[nextWork.court, nextWork.play].filter(Boolean).join(' · ')}
           </div>
         </button>
       ) : nextMatch ? (
         <button onClick={() => onOpenView('tracker')} className="w-full text-left group active:opacity-80">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-sky-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="inline-flex items-center gap-1.5 eyebrow !text-accent-hi">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
               Next Match
             </span>
-            <span className="text-xs text-slate-400 group-hover:text-slate-200">Live Tracker →</span>
+            <span className="text-xs font-medium text-accent-hi group-hover:underline">Live Tracker →</span>
           </div>
-          <div className="mt-1.5 text-lg font-bold text-white leading-snug">
+          <div className="mt-1.5 heading text-lg text-fg">
             {(nextMatch.opponent || '').trim() ? `vs ${nextMatch.opponent}` : 'Opponent TBD'}
           </div>
-          <div className="text-xs text-slate-300 mt-1 tabular-nums">
+          <div className="text-xs font-medium text-muted mt-1 tnum">
             {[nextMatch.date, nextMatch.time, nextMatch.court].filter(Boolean).join(' · ')}
           </div>
           {nextWork && nextWork.date === nextMatch.date && (
-            <div className="mt-2 inline-flex items-center gap-1.5 text-xs text-amber-200/95 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1">
+            <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1">
               <span>🧹</span>
               <span>Also working {nextWork.time}{nextWork.court ? ` (${nextWork.court})` : ''}</span>
             </div>
@@ -173,10 +169,10 @@ export function HubSummary({
       ) : (
         <button onClick={() => onOpenView('tracker')} className="w-full text-left group active:opacity-80">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-sky-400">🏐 Tournament Status</span>
-            <span className="text-xs text-slate-400 group-hover:text-slate-200">Live Tracker →</span>
+            <span className="eyebrow !text-accent-hi">🏐 Tournament Status</span>
+            <span className="text-xs font-medium text-accent-hi group-hover:underline">Live Tracker →</span>
           </div>
-          <div className="mt-1.5 text-sm font-semibold text-white">
+          <div className="mt-1.5 text-sm font-semibold text-fg">
             {scoredMatches.length > 0
               ? `Overall record: ${totalW}W–${totalL}L`
               : `${data.poolName || data.division} · Schedule loaded`}
@@ -185,18 +181,18 @@ export function HubSummary({
       )}
 
       {poolPlayed && ourPoolRow && (
-        <div className="flex items-center gap-2 text-xs text-slate-300 pt-0.5">
-          <span className="bg-sky-500/15 border border-sky-500/30 rounded-md px-2 py-0.5 font-mono font-semibold tabular-nums text-sky-200">
+        <div className="flex items-center gap-2 text-xs text-muted pt-0.5">
+          <span className="bg-[#edf3fc] border border-accent/25 rounded-md px-2 py-0.5 font-mono font-semibold tnum text-accent-hi">
             Pool {ourPoolRow.matchesWon}-{ourPoolRow.matchesLost}
           </span>
-          <span className="truncate text-slate-400">
+          <span className="truncate">
             {latestPool?.poolName || data.poolName}
             {ourPoolRow.finishRankText ? ` · ${ourPoolRow.finishRankText}` : ''}
           </span>
         </div>
       )}
 
-      <div className="pt-2.5 border-t border-slate-800/80">
+      <div className="pt-2.5 border-t border-line">
         <ScheduleActions data={data} shareUrl={shareUrl} compact />
       </div>
     </div>

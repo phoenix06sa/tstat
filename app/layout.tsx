@@ -1,5 +1,17 @@
 import type { Metadata, Viewport } from "next";
+import { Barlow_Condensed, Inter } from "next/font/google";
 import "./globals.css";
+
+const display = Barlow_Condensed({
+  variable: "--font-display",
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+});
+
+const body = Inter({
+  variable: "--font-body",
+  subsets: ["latin"],
+});
 
 export const metadata: Metadata = {
   title: "Tournament Tracker · 2026–27",
@@ -12,7 +24,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#080e1c",
+  themeColor: "#f6f8fb",
   width: "device-width",
   initialScale: 1,
 };
@@ -23,8 +35,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="bg-[#060b16]">
-      <body className="antialiased overflow-x-clip bg-[#060b16] text-slate-100 selection:bg-sky-500/30">
+    <html lang="en" className={`${display.variable} ${body.variable} antialiased`}>
+      <body className="overflow-x-clip bg-ink text-fg selection:bg-accent/15">
         {children}
       </body>
     </html>
