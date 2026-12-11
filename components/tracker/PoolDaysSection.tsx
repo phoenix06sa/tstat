@@ -2,6 +2,7 @@
 
 import type { PoolInfo, PoolMatch, SetScore, TournamentData, WorkAssignment } from './types';
 import { dateKey, splitDateLabel } from './types';
+import { SectionHeader } from './SectionHeader';
 
 export function SetScores({ sets, hasScores, eventComplete }: { sets: SetScore[]; hasScores: boolean; eventComplete?: boolean }) {
   const emptyLabel = eventComplete ? 'No result recorded' : 'No scores yet';
@@ -104,60 +105,64 @@ export function PoolDaysSection({ data, part, onScenario }: {
     </div>
   );
 
-  const standingsTable = (pool: PoolInfo, dl: { weekday: string; full: string }) => (
-    <div className="panel overflow-x-auto">
-      <div className="px-4 py-3.5 border-b border-line">
-        <div className="flex items-baseline justify-between gap-2">
-          <div className="heading text-base text-fg">{dl.weekday ? `${dl.weekday}: ` : ''}Pool Standings</div>
-          {dl.full && <div className="text-xs text-muted shrink-0">{dl.full}</div>}
-        </div>
-        <div className="text-fg text-sm font-medium mt-0.5">{pool.poolName}</div>
-        <div className="text-muted text-xs">{pool.poolCourt}</div>
+  const standingsTable = (pool: PoolInfo, dl: { weekday: string; full: string }, showDivider: boolean) => (
+    <div className="space-y-3">
+      <SectionHeader
+        emoji="📊"
+        title={`${dl.weekday ? `${dl.weekday} ` : ''}Pool Standings`}
+        subtitle={[pool.poolName, pool.poolCourt].filter(Boolean).join(' · ')}
+        meta={dl.full || undefined}
+        divider={showDivider}
+      />
+      <div className="panel overflow-x-auto">
         {pool.standings.some(s => s.isUs) && (
-          <button
-            onClick={() => onScenario(pool)}
-            className="mt-2.5 btn-ghost !py-1.5 !px-3 !text-xs !text-accent-hi !border-accent/25 !bg-[#edf3fc] hover:!bg-[#e2ecfa]"
-          >
-            📊 What it takes to place
-          </button>
+          <div className="px-4 py-2.5 border-b border-line bg-ink/50 flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted">Live tiebreaker &amp; placement math</span>
+            <button
+              onClick={() => onScenario(pool)}
+              className="btn-ghost !py-1.5 !px-3 !text-xs !text-accent-hi !border-accent/25 !bg-[#edf3fc] hover:!bg-[#e2ecfa] shrink-0"
+            >
+              📊 What it takes to place
+            </button>
+          </div>
         )}
-      </div>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="eyebrow border-b border-line bg-ink">
-            <th className="text-left px-4 py-2 font-semibold">Team</th>
-            <th className="text-center px-2 py-2 font-semibold">M W-L</th>
-            <th className="text-center px-2 py-2 font-semibold">S W-L</th>
-            <th className="text-center px-2 py-2 font-semibold">Rank</th>
-          </tr>
-        </thead>
-        <tbody>
-          {pool.standings.map((s, i) => (
-            <tr key={i} className={`border-b border-line last:border-0 ${s.isUs ? 'bg-[#edf3fc]' : ''}`}>
-              <td className="px-4 py-3">
-                <div className={`font-medium ${s.isUs ? 'text-accent-hi font-semibold' : 'text-fg'}`}>
-                  {s.teamName}
-                </div>
-                {s.displayCode && <div className="text-faint text-xs">{s.displayCode}</div>}
-                {s.tiebreaker && (s.matchesWon + s.matchesLost) > 0 && (
-                  <div className={`text-xs mt-0.5 ${s.isUs ? 'text-accent-hi/80' : 'text-muted'}`}>
-                    ↑ {s.tiebreaker}
-                  </div>
-                )}
-              </td>
-              <td className="text-center px-2 py-3 text-fg font-mono font-medium tnum">{s.matchesWon}-{s.matchesLost}</td>
-              <td className="text-center px-2 py-3 text-muted font-mono tnum">{s.setsWon}-{s.setsLost}</td>
-              <td className="text-center px-2 py-3">
-                {s.finishRank ? (
-                  <span className={`rounded-md px-2 py-0.5 text-xs font-bold tnum ${s.isUs ? 'bg-accent text-white' : 'bg-panel-2 text-fg border border-line'}`}>
-                    {s.finishRankText || `#${s.finishRank}`}
-                  </span>
-                ) : <span className="text-faint text-xs">—</span>}
-              </td>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="eyebrow border-b border-line bg-ink">
+              <th className="text-left px-4 py-2 font-semibold">Team</th>
+              <th className="text-center px-2 py-2 font-semibold">M W-L</th>
+              <th className="text-center px-2 py-2 font-semibold">S W-L</th>
+              <th className="text-center px-2 py-2 font-semibold">Rank</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {pool.standings.map((s, i) => (
+              <tr key={i} className={`border-b border-line last:border-0 ${s.isUs ? 'bg-[#edf3fc]' : ''}`}>
+                <td className="px-4 py-3">
+                  <div className={`font-medium ${s.isUs ? 'text-accent-hi font-semibold' : 'text-fg'}`}>
+                    {s.teamName}
+                  </div>
+                  {s.displayCode && <div className="text-faint text-xs">{s.displayCode}</div>}
+                  {s.tiebreaker && (s.matchesWon + s.matchesLost) > 0 && (
+                    <div className={`text-xs mt-0.5 ${s.isUs ? 'text-accent-hi/80' : 'text-muted'}`}>
+                      ↑ {s.tiebreaker}
+                    </div>
+                  )}
+                </td>
+                <td className="text-center px-2 py-3 text-fg font-mono font-medium tnum">{s.matchesWon}-{s.matchesLost}</td>
+                <td className="text-center px-2 py-3 text-muted font-mono tnum">{s.setsWon}-{s.setsLost}</td>
+                <td className="text-center px-2 py-3">
+                  {s.finishRank ? (
+                    <span className={`rounded-md px-2 py-0.5 text-xs font-bold tnum ${s.isUs ? 'bg-accent text-white' : 'bg-panel-2 text-fg border border-line'}`}>
+                      {s.finishRankText || `#${s.finishRank}`}
+                    </span>
+                  ) : <span className="text-faint text-xs">—</span>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 
@@ -180,24 +185,28 @@ export function PoolDaysSection({ data, part, onScenario }: {
   }
   const matchGroup = (d: string) => {
     const ddl = splitDateLabel(d, year);
+    const hasWork = entriesByDate[d].some(e => e.kind === 'work');
     return (
       <div key={d} className="space-y-3">
-        <div className="flex items-baseline justify-between gap-2 px-1">
-          <div className="heading text-base text-fg">{ddl.weekday ? `${ddl.weekday}: ` : ''}Schedule</div>
-          {(ddl.full || d) && <div className="text-xs text-muted shrink-0">{ddl.full || d}</div>}
-        </div>
+        <SectionHeader
+          emoji="📅"
+          title={`${ddl.weekday ? `${ddl.weekday} ` : ''}Schedule`}
+          subtitle={hasWork ? 'Pool matches & work assignments' : 'Pool matches'}
+          meta={ddl.full || d || undefined}
+          divider
+        />
         {entriesByDate[d].map((entry, i) =>
           entry.kind === 'match' ? matchCard(entry.match, i) : workCard(entry.work, `work-${i}`)
         )}
       </div>
     );
   };
-  const renderPool = (pool: PoolInfo, pi: number) => {
+  const renderPool = (pool: PoolInfo, pi: number, showDivider = pi > 0) => {
     const dl = splitDateLabel(pool.date, year);
     const dates = (ownedDates.get(pi) || []).sort((a, b) => dateKey(a) - dateKey(b));
     return (
-      <div key={pi} className="space-y-3">
-        {standingsTable(pool, dl)}
+      <div key={pi} className="space-y-4">
+        {standingsTable(pool, dl, showDivider)}
         {dates.map(matchGroup)}
       </div>
     );
@@ -212,7 +221,7 @@ export function PoolDaysSection({ data, part, onScenario }: {
 
   if (!pinToday) {
     if (part === 'earlier') return null;
-    return <>{poolsSorted.map(renderPool)}{safetyNet}</>;
+    return <>{poolsSorted.map((p, i) => renderPool(p, i, i > 0))}{safetyNet}</>;
   }
 
   const todayAndFuture = poolsSorted.map((_, i) => i).filter(i => { const k = dateKey(poolsSorted[i].date); return k < 0 || k >= todayKey; });
@@ -222,12 +231,14 @@ export function PoolDaysSection({ data, part, onScenario }: {
   if (part === 'earlier') {
     if (earlier.length === 0) return null;
     return (
-      <div>
-        <div className="flex items-center gap-2 px-1 mb-3">
-          <span className="eyebrow">Earlier days</span>
-          <div className="h-px flex-1 bg-line" />
-        </div>
-        <div className="space-y-6">{earlier.map(i => renderPool(poolsSorted[i], i))}</div>
+      <div className="space-y-5">
+        <SectionHeader
+          emoji="🕘"
+          title="Earlier Days"
+          subtitle="Completed pool rounds from previous days"
+          divider
+        />
+        <div className="space-y-6">{earlier.map((i, idx) => renderPool(poolsSorted[i], i, idx > 0))}</div>
       </div>
     );
   }
@@ -235,14 +246,14 @@ export function PoolDaysSection({ data, part, onScenario }: {
   const todayLabel = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   return (
     <>
-      <div>
-        <div className="flex items-center gap-2 px-1 mb-3">
+      <div className="space-y-4">
+        <div className="flex items-center gap-2 px-1">
           <span className="eyebrow !text-emerald-700">🟢 Today &amp; Upcoming</span>
           <span className="text-xs text-muted">{todayLabel}</span>
           <div className="h-px flex-1 bg-emerald-200" />
         </div>
         {todayAndFuture.length > 0 && (
-          <div className="space-y-6">{todayAndFuture.map(i => renderPool(poolsSorted[i], i))}</div>
+          <div className="space-y-6">{todayAndFuture.map((i, idx) => renderPool(poolsSorted[i], i, idx > 0))}</div>
         )}
       </div>
       {safetyNet}

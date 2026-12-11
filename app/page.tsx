@@ -501,10 +501,10 @@ function HomeContent() {
 
   return (
     <div className="min-h-screen tf-canvas text-fg font-sans pb-8">
-      {/* Compact Sticky Top Bar — crisp TrueFit white header */}
+      {/* Compact Sticky Top Bar — crisp TrueFit white header with comfortable top breathing room */}
       <div className="bg-panel border-b border-line sticky top-0 z-20 shadow-[0_1px_2px_rgba(23,35,59,0.04)]">
         <div className="h-[3px] w-full bg-accent" />
-        <div className="px-4 py-2.5">
+        <div className="px-4 pt-4 pb-3">
           <div className="max-w-2xl mx-auto">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 flex-1 min-w-0">
@@ -721,7 +721,7 @@ function HomeContent() {
         </div>
       </div>
 
-      <div className="max-w-2xl mx-auto px-4 py-5 space-y-5">
+      <div className="max-w-2xl mx-auto px-4 py-6 space-y-6">
         {error && (
           <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-rose-800 text-sm">{error}</div>
         )}

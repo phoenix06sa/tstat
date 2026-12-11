@@ -10,11 +10,17 @@ import type {
   View,
 } from './types';
 import { sameTeam } from './types';
+import { SectionHeader } from './SectionHeader';
 
 export function WorkView({ data }: { data: TournamentData }) {
   return (
-    <div>
-      <div className="eyebrow !text-accent-hi mb-3 px-1">Work Schedule</div>
+    <div className="space-y-3">
+      <SectionHeader
+        emoji="🧹"
+        title="Work Schedule"
+        subtitle="When and where your team is assigned to ref"
+        divider={false}
+      />
       {data.workAssignments.length > 0 ? (
         <div className="space-y-2">
           {data.workAssignments.map((w, i) => (
@@ -54,7 +60,12 @@ export function StandingsView({ data }: { data: TournamentData }) {
 
   return (
     <div className="space-y-3">
-      <div className="eyebrow !text-accent-hi px-1">Final Standings</div>
+      <SectionHeader
+        emoji="🏆"
+        title="Final Standings"
+        subtitle="Overall tournament placements"
+        divider={false}
+      />
       {data.finalStandings.length > 16 && (
         <input
           type="text"
@@ -144,6 +155,12 @@ export function DivisionPoolsView({
 
   return (
     <div className="space-y-4">
+      <SectionHeader
+        emoji="🏟️"
+        title="Division Pool Play"
+        subtitle="Tap any team to open their tracker"
+        divider={false}
+      />
       {divisionData.poolPlayComplete && (
         <div className="panel border-l-4 border-l-emerald-500 p-5 text-center">
           <div className="text-3xl mb-2">✅</div>
@@ -162,7 +179,6 @@ export function DivisionPoolsView({
           className="input"
         />
       )}
-      <div className="text-xs text-muted px-1">Tap any team to open their tracker</div>
       {order.length === 0 && (
         <div className="panel p-6 text-center text-muted text-sm">
           No pools match “{filter.trim()}”.
@@ -243,10 +259,12 @@ export function SeedsView({
 
   return (
     <div className="space-y-3">
-      <div>
-        <div className="eyebrow !text-accent-hi mb-1 px-1">Tournament Seeding</div>
-        <div className="text-xs text-muted px-1">Starting overall ranking · tap any team to open their tracker</div>
-      </div>
+      <SectionHeader
+        emoji="🔢"
+        title="Starting Seeds"
+        subtitle="Pre-tournament overall ranking · tap any team to open their tracker"
+        divider={false}
+      />
       {divisionData.seeds.length > 16 && (
         <input
           type="text"
@@ -322,10 +340,14 @@ export function CourtPlayView({
     .slice().sort((a, b) => a.start.localeCompare(b.start) || a.court.localeCompare(b.court, undefined, { numeric: true }));
 
   return (
-    <div>
-      <div className="eyebrow !text-accent-hi mb-1 px-1">Court Play</div>
-      <div className="text-xs text-muted mb-3 px-1">Match schedule by day &amp; court · all divisions (bracket play); pool play is your division</div>
-      <div className="flex gap-2 mb-3">
+    <div className="space-y-3">
+      <SectionHeader
+        emoji="📍"
+        title="Court Play"
+        subtitle="Match schedule by day & court · all divisions (bracket play); pool play is your division"
+        divider={false}
+      />
+      <div className="flex gap-2">
         <select value={schedDay} onChange={e => onChangeDay(e.target.value)} className="input flex-1">
           {courtSched.days.map(d => <option key={d} value={d}>{dayLabel(d)}</option>)}
         </select>

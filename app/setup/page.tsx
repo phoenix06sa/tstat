@@ -301,7 +301,7 @@ function SetupPageContent() {
   };
 
   return (
-    <div className="min-h-screen tf-canvas text-fg font-sans flex items-center justify-center p-4">
+    <div className="min-h-screen tf-canvas text-fg font-sans flex items-center justify-center px-4 pt-8 pb-6">
       <div className="max-w-md w-full">
         <div className="panel overflow-hidden">
           <div className="h-[3px] w-full bg-accent" />

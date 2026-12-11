@@ -10,6 +10,7 @@ import type {
   TournamentData,
 } from './types';
 import { sameTeam } from './types';
+import { SectionHeader } from './SectionHeader';
 
 function renderMatch(m: ActiveBracketMatch, key: number, teamCode: string) {
   const displayTeam1 = m.resolvedTeam1 || m.team1;
@@ -94,11 +95,15 @@ export function BracketSection({
         const poolStarted = data.futurePaths.some(f => ((f.teamAtRankWon ?? 0) + (f.teamAtRankLost ?? 0)) > 0);
         const curRank = poolStarted ? data.currentProjectedRank : -1;
         return (
-          <div>
-            <div className="eyebrow !text-accent-hi mb-1 px-1">Projected Path</div>
-            <div className="text-xs text-muted mb-3 px-1">Each finish → next round &amp; opponents → bracket → win/lose, all the way to a division</div>
+          <div className="space-y-3">
+            <SectionHeader
+              emoji="🧭"
+              title="Projected Path"
+              subtitle="Each pool finish → next round & opponents → bracket → division"
+              divider
+            />
             {!poolStarted && (
-              <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-3">
+              <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
                 Prediction hasn’t started — your pool is still 0-0, so no finish is favored yet. This updates as games are played.
               </div>
             )}
@@ -272,22 +277,30 @@ export function BracketSection({
         return (
           <>
             {challengeCards.length > 0 && (
-              <div>
-                <div className="eyebrow !text-accent-hi mb-1 px-1">{challengeWord} Rounds</div>
-                <div className="text-xs text-muted mb-3 px-1">Stepping-stone brackets · win or lose here to set which division you play</div>
+              <div className="space-y-4">
+                <SectionHeader
+                  emoji="⚡"
+                  title={`${challengeWord} Rounds`}
+                  subtitle="Stepping-stone brackets · win or lose here to set which division you play"
+                  divider
+                />
                 <div className="space-y-4">
                   {challengeCards.map(renderCard)}
                 </div>
               </div>
             )}
             {divisionCards.length > 0 && (
-              <div>
-                <div className="eyebrow !text-accent-hi mb-1 px-1">Bracket Play</div>
-                <div className="text-xs text-muted mb-3 px-1">
-                  {placementKnown
-                    ? 'Your bracket highlighted · all divisions by finish'
-                    : 'Predicted landing spots highlighted · all divisions by finish'}
-                </div>
+              <div className="space-y-4">
+                <SectionHeader
+                  emoji="🏆"
+                  title="Bracket Play"
+                  subtitle={
+                    placementKnown
+                      ? 'Your bracket highlighted · all divisions sorted by finish'
+                      : 'Predicted landing spots highlighted · all divisions sorted by finish'
+                  }
+                  divider
+                />
                 <div className="space-y-4">
                   {divisionCards.map(renderCard)}
                 </div>
@@ -299,10 +312,12 @@ export function BracketSection({
 
       {/* Fallback scored bracket view */}
       {data.activeBracket && !data.bracketCards.some(c => c.bracketName === data.activeBracket!.bracketName) && (
-        <div>
-          <div className="eyebrow !text-accent-hi mb-3 px-1">
-            Bracket Results — {data.activeBracket.bracketName}
-          </div>
+        <div className="space-y-4">
+          <SectionHeader
+            emoji="🏆"
+            title={`Bracket Results — ${data.activeBracket.bracketName}`}
+            divider
+          />
           <div className="space-y-4">
             <div className="panel border-l-4 border-l-accent px-4 py-3">
               <div className="heading text-fg">{data.activeBracket.bracketName}</div>
