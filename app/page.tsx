@@ -11,7 +11,7 @@ import type {
   TournamentData,
   View,
 } from '@/components/tracker/types';
-import { timeAgo } from '@/components/tracker/types';
+import { sameTeam, timeAgo } from '@/components/tracker/types';
 import { ScenarioModal } from '@/components/tracker/ScenarioModal';
 import { PoolDaysSection } from '@/components/tracker/PoolDaysSection';
 import { BracketSection } from '@/components/tracker/BracketSection';
@@ -65,6 +65,10 @@ function HomeContent() {
   const searchParams = useSearchParams();
   const [data, setData] = useState<TournamentData | null>(null);
   const [teams, setTeams] = useState<TeamOption[]>([]);
+  // defaultTeam = user's saved home team (persisted in localStorage);
+  // selectedTeam = whichever team is currently being viewed (may be a
+  // temporary peek/scout from Division Pool Play, Starting Seeds, or dropdown).
+  const [defaultTeam, setDefaultTeam] = useState('');
   const [selectedTeam, setSelectedTeam] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -162,6 +166,7 @@ function HomeContent() {
         setSavedTournaments(saved);
       }
       setConfig({ eventId: urlEvent, divisionId: urlDivision, eventName: existing?.eventName || '' });
+      setDefaultTeam(urlTeam);
       setSelectedTeam(urlTeam);
       setReady(true);
       return;
@@ -170,7 +175,7 @@ function HomeContent() {
     const eventId = localStorage.getItem('tracker_eventId');
     const divisionId = localStorage.getItem('tracker_divisionId');
     const eventName = localStorage.getItem('tracker_eventName');
-    const defaultTeam = localStorage.getItem('tracker_defaultTeam');
+    const savedDefaultTeam = localStorage.getItem('tracker_defaultTeam');
 
     if (!eventId || !divisionId) {
       router.push('/setup');
@@ -178,8 +183,9 @@ function HomeContent() {
     }
 
     setConfig({ eventId, divisionId, eventName: eventName || 'Tournament' });
-    if (defaultTeam) {
-      setSelectedTeam(defaultTeam);
+    if (savedDefaultTeam) {
+      setDefaultTeam(savedDefaultTeam);
+      setSelectedTeam(savedDefaultTeam);
       setReady(true);
     } else {
       router.push('/setup');
@@ -343,7 +349,9 @@ function HomeContent() {
     const url = new URL(window.location.href);
     const ev = opts.eventId ?? config?.eventId;
     const div = opts.divisionId ?? config?.divisionId;
-    const tc = opts.teamCode ?? selectedTeam;
+    // Keep URL ?team= anchored to defaultTeam unless explicitly switching defaults,
+    // so temporary scouting/peeking never overwrites a bookmarked team on refresh.
+    const tc = opts.teamCode ?? (defaultTeam || selectedTeam);
     if (url.searchParams.has('event') || url.searchParams.has('division') || url.searchParams.has('team')) {
       if (ev) url.searchParams.set('event', ev);
       if (div) url.searchParams.set('division', div);
@@ -356,24 +364,55 @@ function HomeContent() {
     else window.history.replaceState({ trackerView: nextView }, '', url.toString());
   }
 
+  // Temporarily view another team in this division WITHOUT changing the user's
+  // saved default team (so they can scout freely and return in one tap).
   function handleTeamChange(code: string) {
     setSelectedTeam(code);
-    localStorage.setItem('tracker_defaultTeam', code);
     setData(null);
     projInit.current = false;
     courtInit.current = false;
-    syncBrowserUrl({ teamCode: code }, false);
   }
 
   function handleSelectDivisionTeam(code: string) {
     setSelectedTeam(code);
-    localStorage.setItem('tracker_defaultTeam', code);
     setData(null);
     projInit.current = false;
     courtInit.current = false;
     setView('tracker');
-    syncBrowserUrl({ teamCode: code, view: 'tracker' }, true);
+    syncBrowserUrl({ view: 'tracker' }, true);
     window.scrollTo(0, 0);
+  }
+
+  function returnToMyTeam() {
+    if (!defaultTeam) return;
+    setSelectedTeam(defaultTeam);
+    setData(null);
+    projInit.current = false;
+    courtInit.current = false;
+    window.scrollTo(0, 0);
+  }
+
+  function makeSelectedTeamDefault() {
+    if (!config || !selectedTeam) return;
+    setDefaultTeam(selectedTeam);
+    localStorage.setItem('tracker_defaultTeam', selectedTeam);
+    const teamName = data?.team || teams.find(t => sameTeam(t.teamCode, selectedTeam))?.teamName || '';
+    const saved: SavedTournament[] = JSON.parse(localStorage.getItem('tracker_savedTournaments') || '[]');
+    const targetKey = tournamentKey({ eventId: config.eventId, divisionId: config.divisionId, teamCode: selectedTeam });
+    const exists = saved.some(s => tournamentKey(s) === targetKey);
+    if (!exists) {
+      saved.push({
+        eventId: config.eventId,
+        divisionId: config.divisionId,
+        eventName: config.eventName || data?.event || '',
+        teamCode: selectedTeam,
+        teamName,
+        addedAt: Date.now(),
+      });
+      localStorage.setItem('tracker_savedTournaments', JSON.stringify(saved));
+      setSavedTournaments(saved);
+    }
+    syncBrowserUrl({ teamCode: selectedTeam }, false);
   }
 
   function handleReconfigure() {
@@ -431,6 +470,7 @@ function HomeContent() {
     localStorage.setItem('tracker_defaultTeam', t.teamCode);
     fetchSeq.current++; // invalidate any in-flight request for the previous tournament
     setConfig({ eventId: t.eventId, divisionId: t.divisionId, eventName: t.eventName || '' });
+    setDefaultTeam(t.teamCode);
     setSelectedTeam(t.teamCode);
     setData(null);
     setDivisionData(null);
@@ -444,7 +484,7 @@ function HomeContent() {
 
   function removeTournament(t: SavedTournament) {
     const targetKey = tournamentKey(t);
-    const isCurrent = !!config && targetKey === tournamentKey({ eventId: config.eventId, divisionId: config.divisionId, teamCode: selectedTeam });
+    const isCurrent = !!config && targetKey === tournamentKey({ eventId: config.eventId, divisionId: config.divisionId, teamCode: defaultTeam || selectedTeam });
     const updated = savedTournaments.filter(s => tournamentKey(s) !== targetKey);
     localStorage.setItem('tracker_savedTournaments', JSON.stringify(updated));
     setSavedTournaments(updated);
@@ -459,6 +499,7 @@ function HomeContent() {
         localStorage.setItem('tracker_defaultTeam', next.teamCode);
         fetchSeq.current++;
         setConfig({ eventId: next.eventId, divisionId: next.divisionId, eventName: next.eventName || '' });
+        setDefaultTeam(next.teamCode);
         setSelectedTeam(next.teamCode);
         setData(null);
         setDivisionData(null);
@@ -495,6 +536,14 @@ function HomeContent() {
     poolGroups[t.pool].push(t);
   }
 
+  const isPeeking = !!defaultTeam && !!selectedTeam && !sameTeam(selectedTeam, defaultTeam);
+  const defaultTeamName =
+    teams.find(t => sameTeam(t.teamCode, defaultTeam))?.teamName ||
+    savedTournaments.find(
+      s => s.eventId === config?.eventId && s.divisionId === config?.divisionId && sameTeam(s.teamCode, defaultTeam)
+    )?.teamName ||
+    'your team';
+
   if (!ready) {
     return <div className="min-h-screen tf-canvas flex items-center justify-center text-muted">Loading…</div>;
   }
@@ -503,7 +552,7 @@ function HomeContent() {
     <div className="min-h-screen tf-canvas text-fg font-sans pb-8">
       {/* Compact Sticky Top Bar — crisp TrueFit white header with comfortable top breathing room */}
       <div className="bg-panel border-b border-line sticky top-0 z-20 shadow-[0_1px_2px_rgba(23,35,59,0.04)]">
-        <div className="h-[3px] w-full bg-accent" />
+        <div className={`h-[3px] w-full ${isPeeking ? 'bg-amber-500' : 'bg-accent'}`} />
         <div className="px-4 pt-4 pb-3">
           <div className="max-w-2xl mx-auto">
             <div className="flex items-center justify-between gap-2">
@@ -564,7 +613,7 @@ function HomeContent() {
             </div>
 
             {showTournamentSwitcher && (() => {
-              const currentKey = config ? tournamentKey({ eventId: config.eventId, divisionId: config.divisionId, teamCode: selectedTeam }) : '';
+              const currentKey = config ? tournamentKey({ eventId: config.eventId, divisionId: config.divisionId, teamCode: defaultTeam || selectedTeam }) : '';
               const ordered = [...savedTournaments].sort((a, b) => {
                 const aCur = tournamentKey(a) === currentKey ? 0 : 1;
                 const bCur = tournamentKey(b) === currentKey ? 0 : 1;
@@ -679,6 +728,32 @@ function HomeContent() {
             })()}
           </div>
         </div>
+
+        {/* Unmistakable Scouting/Peek banner whenever viewing another team */}
+        {isPeeking && (
+          <div className="bg-amber-50 border-t border-amber-200 px-4 py-2.5">
+            <div className="max-w-2xl mx-auto flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs text-amber-950 leading-snug min-w-0">
+                <span className="font-bold">👀 Viewing {data?.team || 'another team'}</span>
+                <span className="text-amber-800"> · Not your default team</span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={returnToMyTeam}
+                  className="btn-primary !py-1.5 !px-3 !text-xs"
+                >
+                  ← Back to {defaultTeamName}
+                </button>
+                <button
+                  onClick={makeSelectedTeamDefault}
+                  className="text-xs font-semibold text-amber-900 hover:underline px-1.5 py-1"
+                >
+                  Make default
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Scrollable Event Context + Division Team Switcher */}
@@ -709,7 +784,7 @@ function HomeContent() {
                   <optgroup key={pool} label={pool}>
                     {poolTeams.map(t => (
                       <option key={t.teamCode} value={t.teamCode}>
-                        {t.teamName}{t.displayCode ? ` (${t.displayCode})` : ''}
+                        {sameTeam(t.teamCode, defaultTeam) ? '★ ' : ''}{t.teamName}{t.displayCode ? ` (${t.displayCode})` : ''}
                       </option>
                     ))}
                   </optgroup>
@@ -822,7 +897,7 @@ function HomeContent() {
           <DivisionPoolsView
             divisionLoading={divisionLoading}
             divisionData={divisionData}
-            selectedTeam={selectedTeam}
+            selectedTeam={defaultTeam || selectedTeam}
             onOpenView={openView}
             onSelectTeam={handleSelectDivisionTeam}
           />
@@ -831,7 +906,7 @@ function HomeContent() {
           <SeedsView
             divisionLoading={divisionLoading}
             divisionData={divisionData}
-            selectedTeam={selectedTeam}
+            selectedTeam={defaultTeam || selectedTeam}
             onSelectTeam={handleSelectDivisionTeam}
           />
         )}
