@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { aes } from '@/lib/aes';
+import { isOttoEvent, getOttoEventInfo } from '@/lib/otto';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -13,6 +14,12 @@ export async function GET(req: Request) {
 
   if (!event) {
     return NextResponse.json({ error: 'Missing required param: event' }, { status: 400 });
+  }
+
+  if (isOttoEvent(event)) {
+    const info = await getOttoEventInfo(event, division);
+    if (!info) return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+    return NextResponse.json(info);
   }
 
   const info = await aes(`/api/event/${event}`, 300);

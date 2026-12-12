@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { aes, generateDateRange, fmtTime, stripAllSuffixes } from '@/lib/aes';
+import { isOttoEvent, getOttoCourtSchedule } from '@/lib/otto';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -42,6 +43,12 @@ export async function GET(req: Request) {
   const division = searchParams.get('division');
   if (!event || !division) {
     return NextResponse.json({ error: 'Missing required params: event, division' }, { status: 400 });
+  }
+
+  if (isOttoEvent(event)) {
+    const res = await getOttoCourtSchedule(event);
+    if (!res) return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+    return NextResponse.json(res);
   }
 
   const info = await aes(`/api/event/${event}`, 60);

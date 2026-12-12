@@ -9,9 +9,12 @@ interface TeamOption {
   // and is empty for those events.
   teamId: string; teamName: string; teamCode: string; displayCode?: string; club: string; pool: string;
 }
+type EventSource = 'aes' | 'otto';
+
 interface EventResult {
   eventId: string; numericId: number; name: string;
   startDate: string; endDate: string; location: string; isPast: boolean;
+  source?: EventSource;
 }
 interface DivisionOption { id: string; name: string }
 interface CrossDivisionTeam extends TeamOption { divisionId: string; divisionName: string }
@@ -50,6 +53,7 @@ function SetupPageContent() {
   const [step, setStep] = useState<'event' | 'division' | 'team' | 'done'>('event');
 
   // Search state
+  const [source, setSource] = useState<EventSource>('aes');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<EventResult[]>([]);
   const [searching, setSearching] = useState(false);
@@ -73,7 +77,7 @@ function SetupPageContent() {
     setSearching(true);
     const t = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/events?q=${encodeURIComponent(q)}`);
+        const res = await fetch(`/api/events?source=${source}&q=${encodeURIComponent(q)}`);
         const json = await res.json();
         if (!cancelled) setResults(json.events || []);
       } catch {
@@ -83,7 +87,7 @@ function SetupPageContent() {
       }
     }, 300);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [query]);
+  }, [query, source]);
 
   // Encode a numeric AES event id (e.g. 46742 from advancedeventsystems.com/events/46742)
   // into the token the results API expects ("PTAwMDAwNDY3NDI90").
@@ -92,7 +96,30 @@ function SetupPageContent() {
 
   const parseEventUrl = (url: string): { eventId: string; divisionId?: string } | null => {
     try {
-      const pathParts = new URL(url.trim()).pathname.split('/').filter(Boolean);
+      const parsed = new URL(url.trim());
+      const host = parsed.hostname.toLowerCase();
+      const pathParts = parsed.pathname.split('/').filter(Boolean);
+
+      // OTTO Event / SportWrench URLs:
+      //   https://ottoevent.ai/event/270045
+      //   https://events.ottoevent.ai/event/c6aa1824a
+      //   https://events.ottoevent.ai/event/c6aa1824a/divisions/32098/...
+      if (host.includes('ottoevent.ai') || host.includes('sportwrench.com')) {
+        const eventIndex = pathParts.indexOf('event');
+        const eventsIndex = pathParts.indexOf('events');
+        const idx = eventIndex >= 0 ? eventIndex : eventsIndex;
+        if (idx >= 0 && idx + 1 < pathParts.length) {
+          const rawId = pathParts[idx + 1];
+          const divisionsIndex = pathParts.indexOf('divisions');
+          const divisionId = divisionsIndex >= 0 && divisionsIndex + 1 < pathParts.length
+            ? pathParts[divisionsIndex + 1]
+            : undefined;
+          return { eventId: `otto:${rawId}`, divisionId };
+        }
+        return null;
+      }
+
+      // AES results URL: https://results.advancedeventsystems.com/event/{token}/divisions/{id}/...
       const eventIndex = pathParts.indexOf('event');
       if (eventIndex >= 0 && eventIndex + 1 < pathParts.length) {
         const divisionsIndex = pathParts.indexOf('divisions');
@@ -101,7 +128,7 @@ function SetupPageContent() {
           : undefined;
         return { eventId: pathParts[eventIndex + 1], divisionId };
       }
-      // Public event page: https://www.advancedeventsystems.com/events/46742
+      // AES public event page: https://www.advancedeventsystems.com/events/46742
       const eventsIndex = pathParts.indexOf('events');
       if (eventsIndex >= 0 && eventsIndex + 1 < pathParts.length && /^\d+$/.test(pathParts[eventsIndex + 1])) {
         return { eventId: encodeNumericEventId(pathParts[eventsIndex + 1]) };
@@ -117,10 +144,10 @@ function SetupPageContent() {
     setLoading(true);
     setError('');
     const timeoutWarning = setTimeout(() => {
-      setError('Taking longer than expected… the event schedule may not be published yet, or AES is slow.');
+      setError('Taking longer than expected… the event schedule may not be published yet, or the event service is slow.');
     }, 15000);
     try {
-      const res = await fetch(`/api/teams?event=${evId}&division=${divId}`);
+      const res = await fetch(`/api/teams?event=${encodeURIComponent(evId)}&division=${encodeURIComponent(divId)}`);
       clearTimeout(timeoutWarning);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
@@ -144,7 +171,7 @@ function SetupPageContent() {
   const continueFromUrl = async () => {
     const parsed = parseEventUrl(eventUrl);
     if (!parsed) {
-      setError('Invalid URL. Paste an AES event link like https://www.advancedeventsystems.com/events/46742 or a results URL.');
+      setError('Invalid URL. Paste an AES link (advancedeventsystems.com/events/…) or an OTTO Event link (ottoevent.ai/event/…).');
       return;
     }
     if (parsed.divisionId) {
@@ -174,7 +201,7 @@ function SetupPageContent() {
     if (!evId) return;
     setLoadingAllTeams(true);
     try {
-      const res = await fetch(`/api/event-teams?event=${evId}`);
+      const res = await fetch(`/api/event-teams?event=${encodeURIComponent(evId)}`);
       const json = await res.json();
       if (json.error) throw new Error(json.error);
       setAllTeams(json.teams || []);
@@ -215,12 +242,14 @@ function SetupPageContent() {
     setTeamQuery('');
     setLoading(true);
     try {
-      const res = await fetch(`/api/event-info?event=${ev.eventId}`);
+      const res = await fetch(`/api/event-info?event=${encodeURIComponent(ev.eventId)}`);
       const json = await res.json();
       if (!res.ok || json.error) {
         setError(json.error || `Event not found (HTTP ${res.status})`);
         return;
       }
+      const canonicalId: string = json.canonicalEventId || ev.eventId;
+      setEventId(canonicalId);
       if (json.name) setEventName(json.name);
       const divs: DivisionOption[] = json.divisions || [];
       if (divs.length === 0) {
@@ -230,13 +259,13 @@ function SetupPageContent() {
       setDivisions(divs);
       if (divs.length === 1) {
         setDivisionId(divs[0].id);
-        await loadTeams(ev.eventId, divs[0].id);
+        await loadTeams(canonicalId, divs[0].id);
       } else {
         // Team-name search is the primary path — open it by default and start
         // loading the cross-division team list.
         setTeamSearchMode(true);
         setStep('division');
-        loadAllTeams(ev.eventId);
+        loadAllTeams(canonicalId);
       }
     } catch (e) {
       setError(String(e));
@@ -266,7 +295,12 @@ function SetupPageContent() {
     const savedEventId = localStorage.getItem('tracker_eventId');
     const savedDivisionId = localStorage.getItem('tracker_divisionId');
     if (savedEventId && savedDivisionId) {
-      setEventUrl(`https://results.advancedeventsystems.com/event/${savedEventId}/divisions/${savedDivisionId}/overview`);
+      if (savedEventId.startsWith('otto:')) {
+        setSource('otto');
+        setEventUrl(`https://events.ottoevent.ai/event/${savedEventId.slice(5)}`);
+      } else {
+        setEventUrl(`https://results.advancedeventsystems.com/event/${savedEventId}/divisions/${savedDivisionId}/overview`);
+      }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
@@ -312,20 +346,53 @@ function SetupPageContent() {
               <span className="eyebrow !text-accent-hi">2026–27 Season</span>
             </div>
             <h1 className="heading text-2xl text-fg mb-1">Tournament Tracker Setup</h1>
-            <p className="text-muted text-sm">Search for your tournament, or paste its AES link</p>
+            <p className="text-muted text-sm">Choose your event service, search for a tournament, or paste its link</p>
           </div>
 
           {step === 'event' && (
             <div className="space-y-4">
+              {/* Event service selector */}
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-muted mb-1.5">
+                  Event service
+                </label>
+                <div className="grid grid-cols-2 gap-1.5 bg-ink border border-line rounded-xl p-1">
+                  <button
+                    type="button"
+                    onClick={() => { setSource('aes'); setResults([]); setError(''); }}
+                    className={`rounded-lg px-3 py-2 text-left transition-all ${
+                      source === 'aes'
+                        ? 'bg-panel text-accent-hi border border-accent/30 shadow-xs'
+                        : 'text-muted hover:text-fg border border-transparent'
+                    }`}
+                  >
+                    <div className="text-sm font-semibold leading-tight">AES</div>
+                    <div className="text-[11px] text-faint leading-tight mt-0.5">Advanced Event Systems</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setSource('otto'); setResults([]); setError(''); }}
+                    className={`rounded-lg px-3 py-2 text-left transition-all ${
+                      source === 'otto'
+                        ? 'bg-panel text-accent-hi border border-accent/30 shadow-xs'
+                        : 'text-muted hover:text-fg border border-transparent'
+                    }`}
+                  >
+                    <div className="text-sm font-semibold leading-tight">OTTO Event</div>
+                    <div className="text-[11px] text-faint leading-tight mt-0.5">SportWrench</div>
+                  </button>
+                </div>
+              </div>
+
               <div>
                 <label className="block text-sm font-medium text-fg mb-1.5">
-                  Search tournaments
+                  Search {source === 'otto' ? 'OTTO Event' : 'AES'} tournaments
                 </label>
                 <input
                   type="text"
                   value={query}
                   onChange={e => setQuery(e.target.value)}
-                  placeholder="e.g. South Texas Power League"
+                  placeholder={source === 'otto' ? 'e.g. 2026 FAST Warm Up' : 'e.g. South Texas Power League'}
                   autoFocus
                   className="input"
                 />
@@ -369,7 +436,7 @@ function SetupPageContent() {
                     onClick={() => setShowUrl(true)}
                     className="text-accent-hi hover:underline text-sm font-medium"
                   >
-                    Or paste an AES event URL →
+                    Or paste an AES or OTTO Event URL →
                   </button>
                 ) : (
                   <div className="space-y-2">
@@ -378,7 +445,7 @@ function SetupPageContent() {
                       type="text"
                       value={eventUrl}
                       onChange={e => setEventUrl(e.target.value)}
-                      placeholder="https://www.advancedeventsystems.com/events/46742"
+                      placeholder={source === 'otto' ? 'https://ottoevent.ai/event/270045' : 'https://www.advancedeventsystems.com/events/46742'}
                       className="input"
                     />
                     <button

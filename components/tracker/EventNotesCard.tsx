@@ -63,7 +63,7 @@ export function EventNotesCard({ data }: { data: TournamentData }) {
               </span>
             )}
           </div>
-          <div className="text-xs text-muted mt-0.5">Gym rules, seating, food, and parking info from AES</div>
+          <div className="text-xs text-muted mt-0.5">Gym rules, seating, food, and parking info from the tournament</div>
         </div>
         <span className="text-faint text-xs shrink-0">{open ? '▲' : '▼'}</span>
       </button>

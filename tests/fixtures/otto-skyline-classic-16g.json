@@ -1,0 +1,1450 @@
+{
+  "eventEsw": {
+    "event_id": "270495",
+    "esw_id": "a3c9dd895",
+    "long_name": "Skyline Classic Season Opener",
+    "address": "10510 Westview Dr",
+    "city": "Houston",
+    "state": "TX",
+    "location": null,
+    "timezone": "America/Chicago",
+    "event_notes": null,
+    "date_start": 1796457600000,
+    "date_end": 1796508000000,
+    "schedule_published": true,
+    "locations": [
+      {
+        "location_name": "Houston Skyline",
+        "name": "Houston Skyline",
+        "address": "10510 Westview Dr",
+        "city": "Houston",
+        "state": "TX",
+        "zip": "77043"
+      }
+    ]
+  },
+  "days": [
+    "2026-12-05"
+  ],
+  "divisionName": "16 Girls",
+  "standings": [
+    {
+      "team_id": "436233",
+      "team_name": "BCS Skyline H 16 White",
+      "team_code": "G16BCSSK3LS",
+      "division_standing": {
+        "matches_won": 3,
+        "matches_lost": 0,
+        "sets_won": 6,
+        "sets_lost": 0,
+        "sets_pct": 100,
+        "points_ratio": 1.2931035,
+        "rank": 1,
+        "seed": 1,
+        "heading": "Gold",
+        "heading_priority": 1001
+      }
+    },
+    {
+      "team_id": "435683",
+      "team_name": "High 5 16 1",
+      "team_code": "G16HIGH51LS",
+      "division_standing": {
+        "matches_won": 3,
+        "matches_lost": 1,
+        "sets_won": 6,
+        "sets_lost": 2,
+        "sets_pct": 75,
+        "points_ratio": 1.3586206,
+        "rank": 2,
+        "seed": 2,
+        "heading": "Gold",
+        "heading_priority": 1001
+      }
+    },
+    {
+      "team_id": "442837",
+      "team_name": "KVA 16 Black",
+      "team_code": "G16KVAVB2LS",
+      "division_standing": {
+        "matches_won": 2,
+        "matches_lost": 1,
+        "sets_won": 4,
+        "sets_lost": 2,
+        "sets_pct": 66.666664,
+        "points_ratio": 1.1707317,
+        "rank": 3,
+        "seed": 3,
+        "heading": "Gold",
+        "heading_priority": 1001
+      }
+    },
+    {
+      "team_id": "444374",
+      "team_name": "Allegiance 16 Patriot",
+      "team_code": "G16ALLEG10LS",
+      "division_standing": {
+        "matches_won": 3,
+        "matches_lost": 1,
+        "sets_won": 6,
+        "sets_lost": 3,
+        "sets_pct": 66.666664,
+        "points_ratio": 1.0833334,
+        "rank": 4,
+        "seed": 4,
+        "heading": "Silver",
+        "heading_priority": 1201
+      }
+    },
+    {
+      "team_id": "444373",
+      "team_name": "Allegiance 16 Silver",
+      "team_code": "G16ALLEG6LS",
+      "division_standing": {
+        "matches_won": 1,
+        "matches_lost": 2,
+        "sets_won": 3,
+        "sets_lost": 4,
+        "sets_pct": 42.857143,
+        "points_ratio": 0.9121622,
+        "rank": 6,
+        "seed": 6,
+        "heading": "Silver",
+        "heading_priority": 1201
+      }
+    },
+    {
+      "team_id": "435695",
+      "team_name": "HVA 16 RB Blue",
+      "team_code": "G16HVAVB7LS",
+      "division_standing": {
+        "matches_won": 1,
+        "matches_lost": 2,
+        "sets_won": 2,
+        "sets_lost": 4,
+        "sets_pct": 33.333332,
+        "points_ratio": 0.84962404,
+        "rank": 5,
+        "seed": 5,
+        "heading": "Silver",
+        "heading_priority": 1201
+      }
+    },
+    {
+      "team_id": "436234",
+      "team_name": "BCS Skyline H 16 Silver",
+      "team_code": "G16BCSSK4LS",
+      "division_standing": {
+        "matches_won": 2,
+        "matches_lost": 2,
+        "sets_won": 4,
+        "sets_lost": 4,
+        "sets_pct": 50,
+        "points_ratio": 0.8804348,
+        "rank": 7,
+        "seed": 7,
+        "heading": "Bronze",
+        "heading_priority": 1401
+      }
+    },
+    {
+      "team_id": "435696",
+      "team_name": "HVA 16 PL Blue",
+      "team_code": "G16HVAVB13LS",
+      "division_standing": {
+        "matches_won": 0,
+        "matches_lost": 3,
+        "sets_won": 0,
+        "sets_lost": 6,
+        "sets_pct": 0,
+        "points_ratio": 0.7266667,
+        "rank": 8,
+        "seed": 8,
+        "heading": "Bronze",
+        "heading_priority": 1401
+      }
+    },
+    {
+      "team_id": "435694",
+      "team_name": "HVA 16 Red",
+      "team_code": "G16HVAVB1LS",
+      "division_standing": {
+        "matches_won": 0,
+        "matches_lost": 3,
+        "sets_won": 0,
+        "sets_lost": 6,
+        "sets_pct": 0,
+        "points_ratio": 0.83006537,
+        "rank": 9,
+        "seed": 9,
+        "heading": "Bronze",
+        "heading_priority": 1401
+      }
+    }
+  ],
+  "poolBrackets": [
+    {
+      "__typename": "Pool",
+      "is_pool": 1,
+      "uuid": "e2eaf85f-7724-4534-9754-f732648d95b0",
+      "round_id": "c59cd2e7-0d5b-4a7a-85d7-6aae44b7ca27",
+      "sort_priority": 1,
+      "short_name": "P1",
+      "display_name": "R1P1",
+      "date_start": 1796481000000,
+      "name": "Pool 1",
+      "external": {
+        "courts_short_info": [
+          {
+            "uuid": "e241534e-b9aa-4360-bba6-50dfa4c87fd6",
+            "short_name": "HSKY 5"
+          }
+        ]
+      },
+      "pb_stats": [
+        {
+          "team_id": "436233",
+          "name": "BCS Skyline H 16 White",
+          "rank": 1,
+          "sets_pct": 100,
+          "sets_won": 4,
+          "sets_lost": 0,
+          "points_won": 100,
+          "points_lost": 71,
+          "matches_pct": 100,
+          "matches_won": 2,
+          "matches_lost": 0,
+          "points_ratio": 1.408450722694397
+        },
+        {
+          "team_id": "435696",
+          "name": "HVA 16 PL Blue",
+          "rank": 3,
+          "sets_pct": 0,
+          "sets_won": 0,
+          "sets_lost": 4,
+          "points_won": 67,
+          "points_lost": 100,
+          "matches_pct": 0,
+          "matches_won": 0,
+          "matches_lost": 2,
+          "points_ratio": 0.670000016689301
+        },
+        {
+          "team_id": "444373",
+          "name": "Allegiance 16 Silver",
+          "rank": 2,
+          "sets_pct": 50,
+          "sets_won": 2,
+          "sets_lost": 2,
+          "points_won": 91,
+          "points_lost": 87,
+          "matches_pct": 50,
+          "matches_won": 1,
+          "matches_lost": 1,
+          "points_ratio": 1.045976996421814
+        }
+      ],
+      "pb_finishes": [
+        {
+          "team_name": "BCS Skyline H 16 White",
+          "team_id": 436233,
+          "next_match": {
+            "court": "Houston Skyline Ct 5",
+            "match_id": "50f9f0ef-042d-4a8b-bf90-da2a6426f842",
+            "week_day": "Sat",
+            "secs_start": 1796497200,
+            "display_name": "R2GM2",
+            "start_time_string": "7:00 PM",
+            "external": {
+              "pool_bracket_info": {
+                "is_pool": 0,
+                "uuid": "d289f882-ff2a-4c7d-bcd5-e8fcc25ad30c"
+              }
+            }
+          },
+          "next_ref": {
+            "court": "Houston Skyline Ct 5",
+            "match_id": "f4d7dbcb-5492-4c74-be9a-4596f795e7b8",
+            "week_day": "Sat",
+            "secs_start": 1796493600,
+            "display_name": "R2GM1",
+            "start_time_string": "6:00 PM",
+            "external": {
+              "pool_bracket_info": {
+                "is_pool": 0,
+                "uuid": "d289f882-ff2a-4c7d-bcd5-e8fcc25ad30c"
+              }
+            }
+          }
+        },
+        {
+          "team_name": "Allegiance 16 Silver",
+          "team_id": 444373,
+          "next_match": {
+            "court": "Houston Skyline Ct 6",
+            "match_id": "eab34dd7-62a0-4f11-b23a-156ab336cd4e",
+            "week_day": "Sat",
+            "secs_start": 1796493600,
+            "display_name": "R2SM1",
+            "start_time_string": "6:00 PM",
+            "external": {
+              "pool_bracket_info": {
+                "is_pool": 0,
+                "uuid": "00fce33c-cd04-4546-b8e6-de7df0e21dd4"
+              }
+            }
+          },
+          "next_ref": null
+        },
+        {
+          "team_name": "HVA 16 PL Blue",
+          "team_id": 435696,
+          "next_match": {
+            "court": "Houston Skyline Ct 7",
+            "match_id": "aa78420c-1530-4649-bba7-6ce4b1bb0539",
+            "week_day": "Sat",
+            "secs_start": 1796497200,
+            "display_name": "R2BRM2",
+            "start_time_string": "7:00 PM",
+            "external": {
+              "pool_bracket_info": {
+                "is_pool": 0,
+                "uuid": "a66b599c-8498-4b18-a061-21bf6498764e"
+              }
+            }
+          },
+          "next_ref": {
+            "court": "Houston Skyline Ct 7",
+            "match_id": "33ff7c76-d2cc-4a05-9130-4ef3ac67d614",
+            "week_day": "Sat",
+            "secs_start": 1796493600,
+            "display_name": "R2BRM1",
+            "start_time_string": "6:00 PM",
+            "external": {
+              "pool_bracket_info": {
+                "is_pool": 0,
+                "uuid": "a66b599c-8498-4b18-a061-21bf6498764e"
+              }
+            }
+          }
+        }
+      ],
+      "teams": [
+        {
+          "team_id": "435696",
+          "team_name": "HVA 16 PL Blue",
+          "team_code": "G16HVAVB13LS"
+        },
+        {
+          "team_id": "436233",
+          "team_name": "BCS Skyline H 16 White",
+          "team_code": "G16BCSSK3LS"
+        },
+        {
+          "team_id": "444373",
+          "team_name": "Allegiance 16 Silver",
+          "team_code": "G16ALLEG6LS"
+        }
+      ],
+      "matches": [
+        {
+          "team_id": "436233",
+          "opponent_id": "444373",
+          "ref_team_id": "435696",
+          "match_id": "edef6df9-8852-43fe-bcd4-356bf8e456bf",
+          "match_name": "R1P1M1",
+          "match_number": 1,
+          "secs_start": 1796481000,
+          "secs_end": 1796484600,
+          "secs_finished": 1796484600,
+          "court_id": "e241534e-b9aa-4360-bba6-50dfa4c87fd6",
+          "source": {
+            "team": {
+              "id": "",
+              "name": "Seed 1",
+              "type": 5,
+              "seed": 1
+            },
+            "opponent": {
+              "id": "",
+              "name": "Seed 7",
+              "type": 5,
+              "seed": 3
+            },
+            "ref": {
+              "id": "",
+              "name": "Seed 6",
+              "type": 5,
+              "seed": 2
+            }
+          },
+          "results": {
+            "sets": [
+              "25-18",
+              "25-23"
+            ],
+            "winner_team": {
+              "scores": "2-0  (25-18,25-23)",
+              "roster_team_id": "436233"
+            }
+          }
+        },
+        {
+          "team_id": "435696",
+          "opponent_id": "444373",
+          "ref_team_id": "436233",
+          "match_id": "8aad5db6-5d1b-4c3d-a230-792161dd71dc",
+          "match_name": "R1P1M2",
+          "match_number": 2,
+          "secs_start": 1796484600,
+          "secs_end": 1796488200,
+          "secs_finished": 1796488200,
+          "court_id": "e241534e-b9aa-4360-bba6-50dfa4c87fd6",
+          "source": {
+            "team": {
+              "id": "",
+              "name": "Seed 6",
+              "type": 5,
+              "seed": 2
+            },
+            "opponent": {
+              "id": "",
+              "name": "Seed 7",
+              "type": 5,
+              "seed": 3
+            },
+            "ref": {
+              "id": "",
+              "name": "Seed 1",
+              "type": 5,
+              "seed": 1
+            }
+          },
+          "results": {
+            "sets": [
+              "17-25",
+              "20-25"
+            ],
+            "winner_team": {
+              "scores": "2-0  (25-17,25-20)",
+              "roster_team_id": "444373"
+            }
+          }
+        },
+        {
+          "team_id": "436233",
+          "opponent_id": "435696",
+          "ref_team_id": "444373",
+          "match_id": "1f36c130-75d4-44d2-b894-a27a32c285c1",
+          "match_name": "R1P1M3",
+          "match_number": 3,
+          "secs_start": 1796488200,
+          "secs_end": 1796491800,
+          "secs_finished": 1796491800,
+          "court_id": "e241534e-b9aa-4360-bba6-50dfa4c87fd6",
+          "source": {
+            "team": {
+              "id": "",
+              "name": "Seed 1",
+              "type": 5,
+              "seed": 1
+            },
+            "opponent": {
+              "id": "",
+              "name": "Seed 6",
+              "type": 5,
+              "seed": 2
+            },
+            "ref": {
+              "id": "",
+              "name": "Seed 7",
+              "type": 5,
+              "seed": 3
+            }
+          },
+          "results": {
+            "sets": [
+              "25-17",
+              "25-13"
+            ],
+            "winner_team": {
+              "scores": "2-0  (25-17,25-13)",
+              "roster_team_id": "436233"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "__typename": "Pool",
+      "is_pool": 1,
+      "uuid": "ad85fe49-8b0f-49d2-bfcc-c7127c121f4c",
+      "round_id": "c59cd2e7-0d5b-4a7a-85d7-6aae44b7ca27",
+      "sort_priority": 2,
+      "short_name": "P2",
+      "display_name": "R1P2",
+      "date_start": 1796481000000,
+      "name": "Pool 2",
+      "external": {
+        "courts_short_info": [
+          {
+            "uuid": "e5e51890-1bae-4e28-bdeb-9d4bc657baf0",
+            "short_name": "HSKY 6"
+          }
+        ]
+      },
+      "pb_stats": [
+        {
+          "team_id": "435694",
+          "name": "HVA 16 Red",
+          "rank": 3,
+          "sets_pct": 0,
+          "sets_won": 0,
+          "sets_lost": 4,
+          "points_won": 85,
+          "points_lost": 103,
+          "matches_pct": 0,
+          "matches_won": 0,
+          "matches_lost": 2,
+          "points_ratio": 0.825242698192596
+        },
+        {
+          "team_id": "442837",
+          "name": "KVA 16 Black",
+          "rank": 1,
+          "sets_pct": 100,
+          "sets_won": 4,
+          "sets_lost": 0,
+          "points_won": 100,
+          "points_lost": 71,
+          "matches_pct": 100,
+          "matches_won": 2,
+          "matches_lost": 0,
+          "points_ratio": 1.408450722694397
+        },
+        {
+          "team_id": "444374",
+          "name": "Allegiance 16 Patriot",
+          "rank": 2,
+          "sets_pct": 50,
+          "sets_won": 2,
+          "sets_lost": 2,
+          "points_won": 84,
+          "points_lost": 95,
+          "matches_pct": 50,
+          "matches_won": 1,
+          "matches_lost": 1,
+          "points_ratio": 0.884210526943207
+        }
+      ],
+      "pb_finishes": [
+        {
+          "team_name": "KVA 16 Black",
+          "team_id": 442837,
+          "next_match": {
+            "court": "Houston Skyline Ct 5",
+            "match_id": "f4d7dbcb-5492-4c74-be9a-4596f795e7b8",
+            "week_day": "Sat",
+            "secs_start": 1796493600,
+            "display_name": "R2GM1",
+            "start_time_string": "6:00 PM",
+            "external": {
+              "pool_bracket_info": {
+                "is_pool": 0,
+                "uuid": "d289f882-ff2a-4c7d-bcd5-e8fcc25ad30c"
+              }
+            }
+          },
+          "next_ref": null
+        },
+        {
+          "team_name": "Allegiance 16 Patriot",
+          "team_id": 444374,
+          "next_match": {
+            "court": "Houston Skyline Ct 6",
+            "match_id": "eab34dd7-62a0-4f11-b23a-156ab336cd4e",
+            "week_day": "Sat",
+            "secs_start": 1796493600,
+            "display_name": "R2SM1",
+            "start_time_string": "6:00 PM",
+            "external": {
+              "pool_bracket_info": {
+                "is_pool": 0,
+                "uuid": "00fce33c-cd04-4546-b8e6-de7df0e21dd4"
+              }
+            }
+          },
+          "next_ref": null
+        },
+        {
+          "team_name": "HVA 16 Red",
+          "team_id": 435694,
+          "next_match": {
+            "court": "Houston Skyline Ct 7",
+            "match_id": "33ff7c76-d2cc-4a05-9130-4ef3ac67d614",
+            "week_day": "Sat",
+            "secs_start": 1796493600,
+            "display_name": "R2BRM1",
+            "start_time_string": "6:00 PM",
+            "external": {
+              "pool_bracket_info": {
+                "is_pool": 0,
+                "uuid": "a66b599c-8498-4b18-a061-21bf6498764e"
+              }
+            }
+          },
+          "next_ref": null
+        }
+      ],
+      "teams": [
+        {
+          "team_id": "442837",
+          "team_name": "KVA 16 Black",
+          "team_code": "G16KVAVB2LS"
+        },
+        {
+          "team_id": "435694",
+          "team_name": "HVA 16 Red",
+          "team_code": "G16HVAVB1LS"
+        },
+        {
+          "team_id": "444374",
+          "team_name": "Allegiance 16 Patriot",
+          "team_code": "G16ALLEG10LS"
+        }
+      ],
+      "matches": [
+        {
+          "team_id": "435694",
+          "opponent_id": "444374",
+          "ref_team_id": "442837",
+          "match_id": "672d977e-c086-400c-b8f1-e69f92b31c20",
+          "match_name": "R1P2M1",
+          "match_number": 1,
+          "secs_start": 1796481000,
+          "secs_end": 1796484600,
+          "secs_finished": 1796485560,
+          "court_id": "e5e51890-1bae-4e28-bdeb-9d4bc657baf0",
+          "source": {
+            "team": {
+              "id": "",
+              "name": "Seed 2",
+              "type": 5,
+              "seed": 1
+            },
+            "opponent": {
+              "id": "",
+              "name": "Seed 8",
+              "type": 5,
+              "seed": 3
+            },
+            "ref": {
+              "id": "",
+              "name": "Seed 5",
+              "type": 5,
+              "seed": 2
+            }
+          },
+          "results": {
+            "sets": [
+              "19-25",
+              "26-28"
+            ],
+            "winner_team": {
+              "scores": "2-0  (25-19,28-26)",
+              "roster_team_id": "444374"
+            }
+          }
+        },
+        {
+          "team_id": "442837",
+          "opponent_id": "444374",
+          "ref_team_id": "435694",
+          "match_id": "45222c97-8fbd-4db7-a8ef-9ba1bba9e60f",
+          "match_name": "R1P2M2",
+          "match_number": 2,
+          "secs_start": 1796484600,
+          "secs_end": 1796488200,
+          "secs_finished": 1796488980,
+          "court_id": "e5e51890-1bae-4e28-bdeb-9d4bc657baf0",
+          "source": {
+            "team": {
+              "id": "",
+              "name": "Seed 5",
+              "type": 5,
+              "seed": 2
+            },
+            "opponent": {
+              "id": "",
+              "name": "Seed 8",
+              "type": 5,
+              "seed": 3
+            },
+            "ref": {
+              "id": "",
+              "name": "Seed 2",
+              "type": 5,
+              "seed": 1
+            }
+          },
+          "results": {
+            "sets": [
+              "25-21",
+              "25-10"
+            ],
+            "winner_team": {
+              "scores": "2-0  (25-21,25-10)",
+              "roster_team_id": "442837"
+            }
+          }
+        },
+        {
+          "team_id": "435694",
+          "opponent_id": "442837",
+          "ref_team_id": "444374",
+          "match_id": "6c23c814-0183-4f76-8b8d-a3115f841f92",
+          "match_name": "R1P2M3",
+          "match_number": 3,
+          "secs_start": 1796488200,
+          "secs_end": 1796491800,
+          "secs_finished": 1796493000,
+          "court_id": "e5e51890-1bae-4e28-bdeb-9d4bc657baf0",
+          "source": {
+            "team": {
+              "id": "",
+              "name": "Seed 2",
+              "type": 5,
+              "seed": 1
+            },
+            "opponent": {
+              "id": "",
+              "name": "Seed 5",
+              "type": 5,
+              "seed": 2
+            },
+            "ref": {
+              "id": "",
+              "name": "Seed 8",
+              "type": 5,
+              "seed": 3
+            }
+          },
+          "results": {
+            "sets": [
+              "22-25",
+              "18-25"
+            ],
+            "winner_team": {
+              "scores": "2-0  (25-22,25-18)",
+              "roster_team_id": "442837"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "__typename": "Pool",
+      "is_pool": 1,
+      "uuid": "388a2e2c-fd52-493a-b5fa-1da9203a3e39",
+      "round_id": "c59cd2e7-0d5b-4a7a-85d7-6aae44b7ca27",
+      "sort_priority": 3,
+      "short_name": "P3",
+      "display_name": "R1P3",
+      "date_start": 1796481000000,
+      "name": "Pool 3",
+      "external": {
+        "courts_short_info": [
+          {
+            "uuid": "d302349c-7e8b-444b-be8e-796976ce71f0",
+            "short_name": "HSKY 7"
+          }
+        ]
+      },
+      "pb_stats": [
+        {
+          "team_id": "436234",
+          "name": "BCS Skyline H 16 Silver",
+          "rank": 3,
+          "sets_pct": 0,
+          "sets_won": 0,
+          "sets_lost": 4,
+          "points_won": 62,
+          "points_lost": 100,
+          "matches_pct": 0,
+          "matches_won": 0,
+          "matches_lost": 2,
+          "points_ratio": 0.620000004768372
+        },
+        {
+          "team_id": "435695",
+          "name": "HVA 16 RB Blue",
+          "rank": 2,
+          "sets_pct": 50,
+          "sets_won": 2,
+          "sets_lost": 2,
+          "points_won": 72,
+          "points_lost": 83,
+          "matches_pct": 50,
+          "matches_won": 1,
+          "matches_lost": 1,
+          "points_ratio": 0.867469906806946
+        },
+        {
+          "team_id": "435683",
+          "name": "High 5 16 1",
+          "rank": 1,
+          "sets_pct": 100,
+          "sets_won": 4,
+          "sets_lost": 0,
+          "points_won": 100,
+          "points_lost": 51,
+          "matches_pct": 100,
+          "matches_won": 2,
+          "matches_lost": 0,
+          "points_ratio": 1.960784316062927
+        }
+      ],
+      "pb_finishes": [
+        {
+          "team_name": "High 5 16 1",
+          "team_id": 435683,
+          "next_match": {
+            "court": "Houston Skyline Ct 5",
+            "match_id": "f4d7dbcb-5492-4c74-be9a-4596f795e7b8",
+            "week_day": "Sat",
+            "secs_start": 1796493600,
+            "display_name": "R2GM1",
+            "start_time_string": "6:00 PM",
+            "external": {
+              "pool_bracket_info": {
+                "is_pool": 0,
+                "uuid": "d289f882-ff2a-4c7d-bcd5-e8fcc25ad30c"
+              }
+            }
+          },
+          "next_ref": null
+        },
+        {
+          "team_name": "HVA 16 RB Blue",
+          "team_id": 435695,
+          "next_match": {
+            "court": "Houston Skyline Ct 6",
+            "match_id": "74130384-1860-4a9d-b8e4-d2b9eca5cb9e",
+            "week_day": "Sat",
+            "secs_start": 1796497200,
+            "display_name": "R2SM2",
+            "start_time_string": "7:00 PM",
+            "external": {
+              "pool_bracket_info": {
+                "is_pool": 0,
+                "uuid": "00fce33c-cd04-4546-b8e6-de7df0e21dd4"
+              }
+            }
+          },
+          "next_ref": {
+            "court": "Houston Skyline Ct 6",
+            "match_id": "eab34dd7-62a0-4f11-b23a-156ab336cd4e",
+            "week_day": "Sat",
+            "secs_start": 1796493600,
+            "display_name": "R2SM1",
+            "start_time_string": "6:00 PM",
+            "external": {
+              "pool_bracket_info": {
+                "is_pool": 0,
+                "uuid": "00fce33c-cd04-4546-b8e6-de7df0e21dd4"
+              }
+            }
+          }
+        },
+        {
+          "team_name": "BCS Skyline H 16 Silver",
+          "team_id": 436234,
+          "next_match": {
+            "court": "Houston Skyline Ct 7",
+            "match_id": "33ff7c76-d2cc-4a05-9130-4ef3ac67d614",
+            "week_day": "Sat",
+            "secs_start": 1796493600,
+            "display_name": "R2BRM1",
+            "start_time_string": "6:00 PM",
+            "external": {
+              "pool_bracket_info": {
+                "is_pool": 0,
+                "uuid": "a66b599c-8498-4b18-a061-21bf6498764e"
+              }
+            }
+          },
+          "next_ref": null
+        }
+      ],
+      "teams": [
+        {
+          "team_id": "435695",
+          "team_name": "HVA 16 RB Blue",
+          "team_code": "G16HVAVB7LS"
+        },
+        {
+          "team_id": "435683",
+          "team_name": "High 5 16 1",
+          "team_code": "G16HIGH51LS"
+        },
+        {
+          "team_id": "436234",
+          "team_name": "BCS Skyline H 16 Silver",
+          "team_code": "G16BCSSK4LS"
+        }
+      ],
+      "matches": [
+        {
+          "team_id": "436234",
+          "opponent_id": "435683",
+          "ref_team_id": "435695",
+          "match_id": "ec0d8a5a-3919-4a6f-b7c3-3fd8d4c73be6",
+          "match_name": "R1P3M1",
+          "match_number": 1,
+          "secs_start": 1796481000,
+          "secs_end": 1796484600,
+          "secs_finished": 1796483040,
+          "court_id": "d302349c-7e8b-444b-be8e-796976ce71f0",
+          "source": {
+            "team": {
+              "id": "",
+              "name": "Seed 3",
+              "type": 5,
+              "seed": 1
+            },
+            "opponent": {
+              "id": "",
+              "name": "Seed 9",
+              "type": 5,
+              "seed": 3
+            },
+            "ref": {
+              "id": "",
+              "name": "Seed 4",
+              "type": 5,
+              "seed": 2
+            }
+          },
+          "results": {
+            "sets": [
+              "13-25",
+              "16-25"
+            ],
+            "winner_team": {
+              "scores": "2-0  (25-13,25-16)",
+              "roster_team_id": "435683"
+            }
+          }
+        },
+        {
+          "team_id": "435695",
+          "opponent_id": "435683",
+          "ref_team_id": "436234",
+          "match_id": "e17dfaab-2fea-4110-8a71-ac9a809966e5",
+          "match_name": "R1P3M2",
+          "match_number": 2,
+          "secs_start": 1796484600,
+          "secs_end": 1796488200,
+          "secs_finished": 1796486280,
+          "court_id": "d302349c-7e8b-444b-be8e-796976ce71f0",
+          "source": {
+            "team": {
+              "id": "",
+              "name": "Seed 4",
+              "type": 5,
+              "seed": 2
+            },
+            "opponent": {
+              "id": "",
+              "name": "Seed 9",
+              "type": 5,
+              "seed": 3
+            },
+            "ref": {
+              "id": "",
+              "name": "Seed 3",
+              "type": 5,
+              "seed": 1
+            }
+          },
+          "results": {
+            "sets": [
+              "12-25",
+              "10-25"
+            ],
+            "winner_team": {
+              "scores": "2-0  (25-12,25-10)",
+              "roster_team_id": "435683"
+            }
+          }
+        },
+        {
+          "team_id": "436234",
+          "opponent_id": "435695",
+          "ref_team_id": "435683",
+          "match_id": "3f387efb-8819-477e-bb47-cae782ec2fa4",
+          "match_name": "R1P3M3",
+          "match_number": 3,
+          "secs_start": 1796488200,
+          "secs_end": 1796491800,
+          "secs_finished": 1796489760,
+          "court_id": "d302349c-7e8b-444b-be8e-796976ce71f0",
+          "source": {
+            "team": {
+              "id": "",
+              "name": "Seed 3",
+              "type": 5,
+              "seed": 1
+            },
+            "opponent": {
+              "id": "",
+              "name": "Seed 4",
+              "type": 5,
+              "seed": 2
+            },
+            "ref": {
+              "id": "",
+              "name": "Seed 9",
+              "type": 5,
+              "seed": 3
+            }
+          },
+          "results": {
+            "sets": [
+              "18-25",
+              "15-25"
+            ],
+            "winner_team": {
+              "scores": "2-0  (25-18,25-15)",
+              "roster_team_id": "435695"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "__typename": "Bracket",
+      "is_pool": 0,
+      "uuid": "d289f882-ff2a-4c7d-bcd5-e8fcc25ad30c",
+      "round_id": "d5e18d0a-9680-4b4c-a69a-2abb33ac7a36",
+      "sort_priority": 1,
+      "short_name": "G",
+      "display_name": "R2G",
+      "date_start": 1796493600000,
+      "name": "Gold",
+      "external": {
+        "courts_short_info": [
+          {
+            "uuid": "e241534e-b9aa-4360-bba6-50dfa4c87fd6",
+            "short_name": "HSKY 5"
+          }
+        ]
+      }
+    },
+    {
+      "__typename": "Bracket",
+      "is_pool": 0,
+      "uuid": "00fce33c-cd04-4546-b8e6-de7df0e21dd4",
+      "round_id": "d5e18d0a-9680-4b4c-a69a-2abb33ac7a36",
+      "sort_priority": 2,
+      "short_name": "S",
+      "display_name": "R2S",
+      "date_start": 1796493600000,
+      "name": "Silver",
+      "external": {
+        "courts_short_info": [
+          {
+            "uuid": "e5e51890-1bae-4e28-bdeb-9d4bc657baf0",
+            "short_name": "HSKY 6"
+          }
+        ]
+      }
+    },
+    {
+      "__typename": "Bracket",
+      "is_pool": 0,
+      "uuid": "a66b599c-8498-4b18-a061-21bf6498764e",
+      "round_id": "d5e18d0a-9680-4b4c-a69a-2abb33ac7a36",
+      "sort_priority": 3,
+      "short_name": "BR",
+      "display_name": "R2BR",
+      "date_start": 1796493600000,
+      "name": "Bronze",
+      "external": {
+        "courts_short_info": [
+          {
+            "uuid": "d302349c-7e8b-444b-be8e-796976ce71f0",
+            "short_name": "HSKY 7"
+          }
+        ]
+      }
+    }
+  ],
+  "bracketsByUuid": {
+    "d289f882-ff2a-4c7d-bcd5-e8fcc25ad30c": {
+      "display_name": "Round 2 Gold",
+      "division_name": "16 Girls",
+      "matches": [
+        {
+          "team1_roster_id": 435683,
+          "team2_roster_id": 442837,
+          "team1_name": "High 5 16 1",
+          "team2_name": "KVA 16 Black",
+          "match_number": 1,
+          "date_start": 1796493600000,
+          "court_name": "Houston Skyline Ct 5",
+          "ref_name": "BCS Skyline H 16 White",
+          "source": {
+            "ref": {
+              "id": "",
+              "name": "1st-R1P1",
+              "seed": 0
+            },
+            "team1": {
+              "id": "",
+              "name": "1st-R1P3",
+              "seed": 3
+            },
+            "team2": {
+              "id": "",
+              "name": "1st-R1P2",
+              "seed": 2
+            }
+          },
+          "results": {
+            "set1": "25-19",
+            "set2": "27-25",
+            "set3": null,
+            "winner": "1",
+            "team1": {
+              "sets_won": 2,
+              "sets_lost": 0,
+              "points_won": 52,
+              "points_lost": 44,
+              "scores": "2-0  (25-19,27-25)",
+              "roster_team_id": 435683
+            },
+            "team2": {
+              "sets_won": 0,
+              "sets_lost": 2,
+              "points_won": 44,
+              "points_lost": 52,
+              "scores": "0-2  (19-25,25-27)",
+              "roster_team_id": 442837
+            }
+          }
+        },
+        {
+          "team1_roster_id": 436233,
+          "team2_roster_id": 435683,
+          "team1_name": "BCS Skyline H 16 White",
+          "team2_name": "High 5 16 1",
+          "match_number": 2,
+          "date_start": 1796497200000,
+          "court_name": "Houston Skyline Ct 5",
+          "ref_name": "KVA 16 Black",
+          "source": {
+            "ref": {
+              "id": "",
+              "name": "Loser Previous Match from Same Court",
+              "seed": 0
+            },
+            "team1": {
+              "id": "",
+              "name": "1st-R1P1",
+              "seed": 1
+            },
+            "team2": {
+              "id": "",
+              "name": "Winner of Match 1",
+              "seed": 1
+            }
+          },
+          "results": {
+            "set1": "25-23",
+            "set2": "25-22",
+            "set3": null,
+            "winner": "1",
+            "team1": {
+              "sets_won": 2,
+              "sets_lost": 0,
+              "points_won": 50,
+              "points_lost": 45,
+              "scores": "2-0  (25-23,25-22)",
+              "roster_team_id": 436233
+            },
+            "team2": {
+              "sets_won": 0,
+              "sets_lost": 2,
+              "points_won": 45,
+              "points_lost": 50,
+              "scores": "0-2  (23-25,22-25)",
+              "roster_team_id": 435683
+            }
+          }
+        }
+      ]
+    },
+    "00fce33c-cd04-4546-b8e6-de7df0e21dd4": {
+      "display_name": "Round 2 Silver",
+      "division_name": "16 Girls",
+      "matches": [
+        {
+          "team1_roster_id": 444373,
+          "team2_roster_id": 444374,
+          "team1_name": "Allegiance 16 Silver",
+          "team2_name": "Allegiance 16 Patriot",
+          "match_number": 1,
+          "date_start": 1796493600000,
+          "court_name": "Houston Skyline Ct 6",
+          "ref_name": "HVA 16 RB Blue",
+          "source": {
+            "ref": {
+              "id": "",
+              "name": "2nd-R1P3",
+              "seed": 0
+            },
+            "team1": {
+              "id": "",
+              "name": "2nd-R1P1",
+              "seed": 3
+            },
+            "team2": {
+              "id": "",
+              "name": "2nd-R1P2",
+              "seed": 2
+            }
+          },
+          "results": {
+            "set1": "25-21",
+            "set2": "15-25",
+            "set3": "4-15",
+            "winner": "2",
+            "team1": {
+              "sets_won": 1,
+              "sets_lost": 2,
+              "points_won": 44,
+              "points_lost": 61,
+              "scores": "1-2  (25-21,15-25,4-15)",
+              "roster_team_id": 444373
+            },
+            "team2": {
+              "sets_won": 2,
+              "sets_lost": 1,
+              "points_won": 61,
+              "points_lost": 44,
+              "scores": "2-1  (21-25,25-15,15-4)",
+              "roster_team_id": 444374
+            }
+          }
+        },
+        {
+          "team1_roster_id": 435695,
+          "team2_roster_id": 444374,
+          "team1_name": "HVA 16 RB Blue",
+          "team2_name": "Allegiance 16 Patriot",
+          "match_number": 2,
+          "date_start": 1796497200000,
+          "court_name": "Houston Skyline Ct 6",
+          "ref_name": "Allegiance 16 Silver",
+          "source": {
+            "ref": {
+              "id": "",
+              "name": "Loser Previous Match from Same Court",
+              "seed": 0
+            },
+            "team1": {
+              "id": "",
+              "name": "2nd-R1P3",
+              "seed": 1
+            },
+            "team2": {
+              "id": "",
+              "name": "Winner of Match 1",
+              "seed": 1
+            }
+          },
+          "results": {
+            "set1": "19-25",
+            "set2": "22-25",
+            "set3": null,
+            "winner": "2",
+            "team1": {
+              "sets_won": 0,
+              "sets_lost": 2,
+              "points_won": 41,
+              "points_lost": 50,
+              "scores": "0-2  (19-25,22-25)",
+              "roster_team_id": 435695
+            },
+            "team2": {
+              "sets_won": 2,
+              "sets_lost": 0,
+              "points_won": 50,
+              "points_lost": 41,
+              "scores": "2-0  (25-19,25-22)",
+              "roster_team_id": 444374
+            }
+          }
+        }
+      ]
+    },
+    "a66b599c-8498-4b18-a061-21bf6498764e": {
+      "display_name": "Round 2 Bronze",
+      "division_name": "16 Girls",
+      "matches": [
+        {
+          "team1_roster_id": 436234,
+          "team2_roster_id": 435694,
+          "team1_name": "BCS Skyline H 16 Silver",
+          "team2_name": "HVA 16 Red",
+          "match_number": 1,
+          "date_start": 1796493600000,
+          "court_name": "Houston Skyline Ct 7",
+          "ref_name": "HVA 16 PL Blue",
+          "source": {
+            "ref": {
+              "id": "",
+              "name": "3rd-R1P1",
+              "seed": 0
+            },
+            "team1": {
+              "id": "",
+              "name": "3rd-R1P3",
+              "seed": 3
+            },
+            "team2": {
+              "id": "",
+              "name": "3rd-R1P2",
+              "seed": 2
+            }
+          },
+          "results": {
+            "set1": "25-21",
+            "set2": "25-21",
+            "set3": null,
+            "winner": "1",
+            "team1": {
+              "sets_won": 2,
+              "sets_lost": 0,
+              "points_won": 50,
+              "points_lost": 42,
+              "scores": "2-0  (25-21,25-21)",
+              "roster_team_id": 436234
+            },
+            "team2": {
+              "sets_won": 0,
+              "sets_lost": 2,
+              "points_won": 42,
+              "points_lost": 50,
+              "scores": "0-2  (21-25,21-25)",
+              "roster_team_id": 435694
+            }
+          }
+        },
+        {
+          "team1_roster_id": 435696,
+          "team2_roster_id": 436234,
+          "team1_name": "HVA 16 PL Blue",
+          "team2_name": "BCS Skyline H 16 Silver",
+          "match_number": 2,
+          "date_start": 1796497200000,
+          "court_name": "Houston Skyline Ct 7",
+          "ref_name": "HVA 16 Red",
+          "source": {
+            "ref": {
+              "id": "",
+              "name": "Loser Previous Match from Same Court",
+              "seed": 0
+            },
+            "team1": {
+              "id": "",
+              "name": "3rd-R1P1",
+              "seed": 1
+            },
+            "team2": {
+              "id": "",
+              "name": "Winner of Match 1",
+              "seed": 1
+            }
+          },
+          "results": {
+            "set1": "19-25",
+            "set2": "23-25",
+            "set3": null,
+            "winner": "2",
+            "team1": {
+              "sets_won": 0,
+              "sets_lost": 2,
+              "points_won": 42,
+              "points_lost": 50,
+              "scores": "0-2  (19-25,23-25)",
+              "roster_team_id": 435696
+            },
+            "team2": {
+              "sets_won": 2,
+              "sets_lost": 0,
+              "points_won": 50,
+              "points_lost": 42,
+              "scores": "2-0  (25-19,25-23)",
+              "roster_team_id": 436234
+            }
+          }
+        }
+      ]
+    }
+  },
+  "courts": [
+    {
+      "uuid": "b67e1909-0b40-44a8-b496-db78a48e958e",
+      "name": "Houston Skyline Ct 1",
+      "short_name": "HSKY 1"
+    },
+    {
+      "uuid": "9ba08b9b-c7c4-4c65-8716-6f274e51427f",
+      "name": "Houston Skyline Ct 2",
+      "short_name": "HSKY 2"
+    },
+    {
+      "uuid": "6059577f-d4f5-4e0a-a0dd-665a32be175b",
+      "name": "Houston Skyline Ct 3",
+      "short_name": "HSKY 3"
+    },
+    {
+      "uuid": "54150720-b1ab-4bca-a48c-90f81996bd0f",
+      "name": "Houston Skyline Ct 4",
+      "short_name": "HSKY 4"
+    },
+    {
+      "uuid": "e241534e-b9aa-4360-bba6-50dfa4c87fd6",
+      "name": "Houston Skyline Ct 5",
+      "short_name": "HSKY 5"
+    },
+    {
+      "uuid": "e5e51890-1bae-4e28-bdeb-9d4bc657baf0",
+      "name": "Houston Skyline Ct 6",
+      "short_name": "HSKY 6"
+    },
+    {
+      "uuid": "d302349c-7e8b-444b-be8e-796976ce71f0",
+      "name": "Houston Skyline Ct 7",
+      "short_name": "HSKY 7"
+    },
+    {
+      "uuid": "978f7926-c38d-4f98-b650-4214e892d82a",
+      "name": "Houston Skyline Ct 8",
+      "short_name": "HSKY 8"
+    },
+    {
+      "uuid": "f37fb49d-1a05-405d-8e77-144dfb0fe969",
+      "name": "Houston Skyline Ct 9",
+      "short_name": "HSKY 9"
+    },
+    {
+      "uuid": "869489f5-7b81-45b0-b31c-892237c70222",
+      "name": "Houston Skyline Ct 10",
+      "short_name": "HSKY 10"
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { aes, generateDateRange, fmtDate, fmtDateLong } from '@/lib/aes';
+import { isOttoEvent, getOttoTournamentData } from '@/lib/otto';
 import type { DayPlays, BracketEntry } from '@/lib/tournament/types';
 import { buildPoolStandings } from '@/lib/tournament/standings';
 import { buildMatches, buildWorkAssignments } from '@/lib/tournament/matches';
@@ -18,6 +19,15 @@ export async function GET(req: Request) {
 
   if (!teamCode || !event || !division) {
     return NextResponse.json({ error: 'Missing required params: team, event, division' }, { status: 400 });
+  }
+
+  if (isOttoEvent(event)) {
+    try {
+      const res = await getOttoTournamentData(event, division, teamCode);
+      return NextResponse.json(res.body, { status: res.status });
+    } catch (e) {
+      return NextResponse.json({ error: String(e) }, { status: 500 });
+    }
   }
 
   try {

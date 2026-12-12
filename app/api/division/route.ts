@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { aes, generateDateRange, fmtDate, teamKey, displayCode } from '@/lib/aes';
+import { isOttoEvent, getOttoDivisionData } from '@/lib/otto';
 import { buildPoolStandings } from '@/lib/tournament/standings';
 
 export const dynamic = 'force-dynamic';
@@ -27,6 +28,12 @@ export async function GET(req: Request) {
   const division = searchParams.get('division');
   if (!event || !division) {
     return NextResponse.json({ error: 'Missing required params: event, division' }, { status: 400 });
+  }
+
+  if (isOttoEvent(event)) {
+    const res = await getOttoDivisionData(event, division);
+    if (!res) return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+    return NextResponse.json(res);
   }
 
   const info = await aes(`/api/event/${event}`, 60);

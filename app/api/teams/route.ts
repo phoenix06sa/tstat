@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { aes, generateDateRange, teamKey, displayCode } from '@/lib/aes';
+import { isOttoEvent, getOttoTeams } from '@/lib/otto';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -46,6 +47,12 @@ export async function GET(req: Request) {
 
   if (!event || !division) {
     return NextResponse.json({ error: 'Missing required params: event, division' }, { status: 400 });
+  }
+
+  if (isOttoEvent(event)) {
+    const res = await getOttoTeams(event, division);
+    if (!res) return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+    return NextResponse.json(res);
   }
 
   // Fetch event metadata for the real tournament name and date range

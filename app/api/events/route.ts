@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { encodeEventId } from '@/lib/aes';
+import { searchOttoEvents } from '@/lib/otto';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -18,8 +19,18 @@ interface AesEvent { eventId: number; name: string; startDate: string; endDate: 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const q = (searchParams.get('q') || '').trim();
+  const source = (searchParams.get('source') || 'aes').toLowerCase();
   // Require a couple characters so we never request the entire directory
   if (q.length < 2) return NextResponse.json({ events: [] });
+
+  if (source === 'otto') {
+    try {
+      const events = await searchOttoEvents(q);
+      return NextResponse.json({ events });
+    } catch (e) {
+      return NextResponse.json({ events: [], error: String(e) }, { status: 500 });
+    }
+  }
 
   // OData filter; escape single quotes by doubling them
   const safe = q.toLowerCase().replace(/'/g, "''");

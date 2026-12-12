@@ -5,6 +5,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { encodeEventId, sameTeam, teamKey, displayCode } from '@/lib/aes';
+import {
+  isOttoEvent,
+  stripOttoPrefix,
+  encodeOttoEvent,
+  ottoTsToLocalIso,
+  parseOttoEventNotes,
+  buildOttoTournamentData,
+  buildOttoDivisionData,
+} from '@/lib/otto';
 import { buildPoolStandings } from '@/lib/tournament/standings';
 import { buildMatches, buildWorkAssignments } from '@/lib/tournament/matches';
 import { buildFinishRanges, buildBracketPaths, normalizePoolKey } from '@/lib/tournament/bracket-paths';
@@ -319,4 +328,121 @@ test('Schedule export: chat summary and valid ICS calendar output', () => {
   assert.match(ics, /^BEGIN:VCALENDAR/);
   assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, 4, '3 matches + 1 work assignment = 4 VEVENTs');
   assert.match(ics, /END:VCALENDAR\r\n$/);
+});
+
+test('OTTO Event helpers: prefix detection, local-as-UTC timestamps, HTML notes', () => {
+  assert.equal(isOttoEvent('otto:c6aa1824a'), true);
+  assert.equal(isOttoEvent('otto:270045'), true);
+  assert.equal(isOttoEvent('PTAwMDAwNDY3NDI90'), false);
+  assert.equal(stripOttoPrefix('otto:c6aa1824a'), 'c6aa1824a');
+  assert.equal(encodeOttoEvent('270045'), 'otto:270045');
+  assert.equal(encodeOttoEvent('otto:c6aa1824a'), 'otto:c6aa1824a');
+
+  // OTTO encodes venue-local 8:00 AM / 9:00 AM as UTC epoch seconds/ms
+  assert.equal(ottoTsToLocalIso(1797062400), '2026-12-12T08:00:00');
+  assert.equal(ottoTsToLocalIso(1797152400), '2026-12-13T09:00:00');
+  assert.equal(ottoTsToLocalIso(1797148800000), '2026-12-13T08:00:00');
+  assert.equal(ottoTsToLocalIso(0), '');
+
+  const notes = parseOttoEventNotes('<p>VolleyStation &amp; paper&nbsp;sheets.</p><p>Doors open 7:30 AM.</p>');
+  assert.equal(notes.length, 1);
+  assert.equal(notes[0].title, 'Event Notes');
+  assert.match(notes[0].text, /VolleyStation & paper sheets\./);
+  assert.match(notes[0].text, /Doors open 7:30 AM\./);
+});
+
+test('OTTO Event upcoming tournament: 2026 FAST Warm Up 12 Club (pools, future paths, Gold bracket, seeds)', () => {
+  const bundle = loadFixture('otto-fast-warmup-12c');
+  // Hou Stellar 12 Elite (team_id 392953, Pool 1)
+  const team = bundle.standings.find((s: { team_id: string }) => s.team_id === '392953');
+  assert.ok(team, 'fixture must contain Hou Stellar 12 Elite');
+
+  const data = buildOttoTournamentData(bundle, team.team_code || team.team_id);
+  assert.ok(data, 'buildOttoTournamentData should resolve team');
+  assert.equal(data.event, '2026 FAST Warm Up');
+  assert.equal(data.division, '12 Club');
+  assert.equal(data.venue, 'FAST Complex');
+  assert.equal(data.totalTeams, 12);
+  assert.equal(data.poolName, 'Round 1 Pool 1');
+  assert.equal(data.poolStandings.length, 4);
+  assert.equal(data.poolStandings.filter(s => s.isUs).length, 1);
+
+  // 4-team pool -> 3 pool matches + at least 1 work assignment, starting at 8:00 AM
+  assert.equal(data.matches.length, 3);
+  assert.equal(data.matches[0].time, '8:00 AM');
+  assert.equal(data.matches[0].isPoolPlay, true);
+  assert.ok(data.workAssignments.length >= 1, 'team should have pool work assignments');
+
+  // 4 finish ranks -> 1st & 2nd to Gold Bracket, 3rd to Silver Pool, 4th to Bronze Pool
+  assert.equal(data.futurePaths.length, 4);
+  assert.equal(data.futurePaths[0].nextType, 'bracket');
+  assert.equal(data.futurePaths[0].nextPlay, 'Gold Bracket');
+  assert.equal(data.futurePaths[0].time, '9:00 AM');
+  assert.equal(data.futurePaths[0].workTime, '8:00 AM');
+  assert.equal(data.futurePaths[2].nextType, 'pool');
+  assert.match(data.futurePaths[2].nextPlay, /Silver/i);
+
+  // Bracket cards & projection tree
+  assert.equal(data.bracketCards.length, 1);
+  assert.equal(data.bracketCards[0].bracketName, 'Gold Bracket');
+  assert.equal(data.bracketCards[0].finishRange, '1st–6th');
+  assert.equal(data.bracketCards[0].relation, 'direct');
+  assert.ok(data.bracketCards[0].bracketRounds.length >= 2);
+  assert.ok(data.projection && data.projection.branches.length === 4);
+
+  // Event notes parsed cleanly from HTML
+  assert.equal(data.eventNotes.length, 1);
+  assert.match(data.eventNotes[0].text, /VolleyStation/);
+
+  // Division view: 5 pools (3 Day 1 + 2 Day 2) and 12 starting seeds
+  const div = buildOttoDivisionData({
+    eventName: bundle.eventEsw.long_name,
+    standings: bundle.standings,
+    poolBrackets: bundle.poolBrackets,
+    courts: bundle.courts,
+  });
+  assert.equal(div.pools.length, 5);
+  assert.equal(div.seeds.length, 12);
+  assert.equal(div.seeds[0].seed, 1);
+  assert.equal(div.poolPlayComplete, false);
+});
+
+test('OTTO Event completed tournament: Skyline Classic 16 Girls (scored matches, active bracket, final standings)', () => {
+  const bundle = loadFixture('otto-skyline-classic-16g');
+  // BCS Skyline H 16 White (team_id 436233, 1st in Pool 1 -> Gold Bracket)
+  const data = buildOttoTournamentData(bundle, '436233');
+  assert.ok(data, 'should resolve team by numeric team_id as well as team_code');
+  assert.equal(data.event, 'Skyline Classic Season Opener');
+  assert.equal(data.division, '16 Girls');
+  assert.equal(data.poolStandings.length, 3);
+  assert.equal(data.poolStandings[0].isUs, true);
+  assert.equal(data.poolStandings[0].finishRank, 1);
+  assert.equal(data.poolStandings[0].matchesWon, 2);
+
+  // Scored pool + bracket matches
+  const poolMatches = data.matches.filter(m => m.isPoolPlay);
+  const bracketMatches = data.matches.filter(m => !m.isPoolPlay);
+  assert.equal(poolMatches.length, 2);
+  assert.ok(poolMatches.every(m => m.hasScores && m.sets.length >= 2 && m.weWon === true));
+  assert.ok(bracketMatches.length >= 1, 'team should have Gold bracket matches');
+  assert.ok(bracketMatches.every(m => m.hasScores && m.sets.length >= 2));
+
+  // Active bracket & all brackets populated
+  assert.ok(data.activeBracket, 'activeBracket should be populated for Gold bracket team');
+  assert.equal(data.activeBracket.bracketName, 'Gold Bracket');
+  assert.equal(data.activeBracket.populated, true);
+  assert.equal(data.bracketCards.length, 3);
+
+  // Official final standings present
+  assert.equal(data.finalStandings.length, 9);
+  assert.equal(data.finalStandings[0].overallRank, 1);
+  assert.equal(data.finalStandings.filter(s => s.isUs).length, 1);
+
+  const div = buildOttoDivisionData({
+    eventName: bundle.eventEsw.long_name,
+    standings: bundle.standings,
+    poolBrackets: bundle.poolBrackets,
+    courts: bundle.courts,
+  });
+  assert.equal(div.poolPlayComplete, true);
 });
