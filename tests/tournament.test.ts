@@ -446,3 +446,77 @@ test('OTTO Event completed tournament: Skyline Classic 16 Girls (scored matches,
   });
   assert.equal(div.poolPlayComplete, true);
 });
+
+test('Live pool scenarios: STPL #1 Red 1 snapshot (2-1 waiting on SA Juniors vs NL) eliminates 1st & 4th and gives rooting guide', () => {
+  // Exact live snapshot from Dec 12, 2026 ~8:00 PM during Match 6 (SA Juniors vs NL)
+  const snap = computePoolScenarios('Round 1 Red 1', [
+    { teamName: 'SA Juniors 16 Adidas', isUs: false, matchesWon: 2, matchesLost: 0, setsWon: 4, setsLost: 0, setPercent: 1.0, pointRatio: 1.4286 },
+    { teamName: 'Austin Select 15-1', isUs: true, matchesWon: 2, matchesLost: 1, setsWon: 4, setsLost: 2, setPercent: 0.6667, pointRatio: 1.0530 },
+    { teamName: 'NL Juvenil Menor', isUs: false, matchesWon: 1, matchesLost: 1, setsWon: 2, setsLost: 2, setPercent: 0.5, pointRatio: 1.1446 },
+    { teamName: 'SA Force 16 Darkside', isUs: false, matchesWon: 0, matchesLost: 3, setsWon: 0, setsLost: 6, setPercent: 0.0, pointRatio: 0.6733 },
+  ]);
+
+  // Pool is NOT complete yet even though our 3 matches are done!
+  assert.equal(snap.complete, false);
+  assert.equal(snap.ourMatchesDone, true);
+  assert.equal(snap.waitingOnOthers, true);
+
+  // Strictly fighting for 2nd or 3rd: 1st is eliminated (Set % / Point Ratio) and 4th is clinched above
+  assert.equal(snap.bestReachable, 2);
+  assert.equal(snap.worstReachable, 3);
+  assert.deepEqual(snap.reachableRanks, [2, 3]);
+  assert.deepEqual(snap.eliminatedAbove, [1]);
+  assert.deepEqual(snap.clinchedAbove, [4]);
+  assert.match(snap.statusBanner || '', /2nd–3rd/);
+
+  // Live rooting guide should group SA Juniors wins + NL 2-1 cleanly into "takes 1 set -> 2nd"
+  assert.ok(snap.rootingGuide, 'rootingGuide should be generated for final undecided pool match');
+  assert.equal(snap.rootingGuide.matchLabel, 'SA Juniors 16 Adidas vs. NL Juvenil Menor');
+  assert.match(snap.rootingGuide.headline, /SA Juniors 16 Adidas.*take 1 set/i);
+  assert.equal(snap.rootingGuide.outcomes.length, 2);
+  assert.equal(snap.rootingGuide.outcomes[0].favorable, true);
+  assert.equal(snap.rootingGuide.outcomes[0].bestPlace, 2);
+  assert.equal(snap.rootingGuide.outcomes[0].worstPlace, 2);
+  assert.equal(snap.rootingGuide.outcomes[1].favorable, false);
+  assert.equal(snap.rootingGuide.outcomes[1].likelyPlace, 3);
+});
+
+test('Live pool scenarios: 1st stays alive when our point ratio leads, and locks 2nd when set % protects us', () => {
+  // Case A: We finished 2-1 (4-2) with a huge 1.38 point ratio while both remaining teams are lower -> 1st IS reachable on a 2-0 upset!
+  const aliveForFirst = computePoolScenarios('Round 1 Pool A', [
+    { teamName: 'Us', isUs: true, matchesWon: 2, matchesLost: 1, setsWon: 4, setsLost: 2, setPercent: 0.6667, pointRatio: 1.38 },
+    { teamName: 'Alpha', isUs: false, matchesWon: 2, matchesLost: 0, setsWon: 4, setsLost: 0, setPercent: 1.0, pointRatio: 1.15 },
+    { teamName: 'Beta', isUs: false, matchesWon: 1, matchesLost: 1, setsWon: 2, setsLost: 2, setPercent: 0.5, pointRatio: 0.96 },
+    { teamName: 'Gamma', isUs: false, matchesWon: 0, matchesLost: 3, setsWon: 0, setsLost: 6, setPercent: 0.0, pointRatio: 0.65 },
+  ]);
+  assert.equal(aliveForFirst.waitingOnOthers, true);
+  assert.equal(aliveForFirst.bestReachable, 1, '1st must stay reachable when our point ratio can win a 3-way tie');
+  assert.equal(aliveForFirst.worstReachable, 2, 'Alpha at 1.15 losing 0-2 cannot stay above our 1.38, so we clinched at least 2nd');
+  assert.deepEqual(aliveForFirst.clinchedAbove, [3, 4]);
+
+  // Case B: Already locked into 2nd on Set % regardless of final match (Alpha 3-0 done, Beta 1-1 at 2-3 sets plays 0-2 Gamma)
+  const lockedSecond = computePoolScenarios('Round 1 Pool B', [
+    { teamName: 'Alpha', isUs: false, matchesWon: 3, matchesLost: 0, setsWon: 6, setsLost: 0, setPercent: 1.0, pointRatio: 1.5 },
+    { teamName: 'Us', isUs: true, matchesWon: 2, matchesLost: 1, setsWon: 4, setsLost: 2, setPercent: 0.6667, pointRatio: 1.1 },
+    { teamName: 'Beta', isUs: false, matchesWon: 1, matchesLost: 1, setsWon: 2, setsLost: 3, setPercent: 0.4, pointRatio: 0.95 },
+    { teamName: 'Gamma', isUs: false, matchesWon: 0, matchesLost: 2, setsWon: 1, setsLost: 4, setPercent: 0.2, pointRatio: 0.7 },
+  ]);
+  assert.equal(lockedSecond.waitingOnOthers, true);
+  assert.equal(lockedSecond.bestReachable, 2);
+  assert.equal(lockedSecond.worstReachable, 2);
+  assert.deepEqual(lockedSecond.reachableRanks, [2]);
+  assert.deepEqual(lockedSecond.eliminatedAbove, [1]);
+  assert.deepEqual(lockedSecond.clinchedAbove, [3, 4]);
+  assert.match(lockedSecond.statusBanner || '', /Locked into 2nd/i);
+
+  // Case C: Completed pool locks strictly to official finishRank
+  const done = computePoolScenarios('Round 1 Red 1', [
+    { teamName: 'SA Juniors 16 Adidas', isUs: false, matchesWon: 3, matchesLost: 0, setsWon: 6, setsLost: 1, finishRank: 1 },
+    { teamName: 'Austin Select 15-1', isUs: true, matchesWon: 2, matchesLost: 1, setsWon: 4, setsLost: 2, finishRank: 2, finishRankText: '2nd' },
+    { teamName: 'NL Juvenil Menor', isUs: false, matchesWon: 1, matchesLost: 2, setsWon: 3, setsLost: 4, finishRank: 3 },
+    { teamName: 'SA Force 16 Darkside', isUs: false, matchesWon: 0, matchesLost: 3, setsWon: 0, setsLost: 6, finishRank: 4 },
+  ]);
+  assert.equal(done.complete, true);
+  assert.equal(done.waitingOnOthers, false);
+  assert.deepEqual(done.reachableRanks, [2]);
+});

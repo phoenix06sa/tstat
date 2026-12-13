@@ -11,6 +11,7 @@ import type {
 } from './types';
 import { sameTeam } from './types';
 import { SectionHeader } from './SectionHeader';
+import { computePoolScenarios } from '@/lib/tournament/scenarios';
 
 function renderMatch(m: ActiveBracketMatch, key: number, teamCode: string) {
   const displayTeam1 = m.resolvedTeam1 || m.team1;
@@ -87,12 +88,46 @@ export function BracketSection({
     </div>
   );
 
+  const seedPool = data.pools && data.pools.length > 0
+    ? data.pools[data.pools.length - 1]
+    : data.poolStandings.length > 0
+      ? { poolName: data.poolName, poolCourt: data.poolCourt, date: '', standings: data.poolStandings }
+      : null;
+  const poolScenario = seedPool && seedPool.standings.length > 0
+    ? computePoolScenarios(seedPool.poolName, seedPool.standings)
+    : null;
+  const poolHasScores = Boolean(
+    data.futurePaths.some(f => ((f.teamAtRankWon ?? 0) + (f.teamAtRankLost ?? 0)) > 0)
+    || seedPool?.standings.some(s => (s.matchesWon + s.matchesLost) > 0),
+  );
+
+  // Determine whether a direct bracket card is still reachable based on live
+  // pool math (Match W-L + Set % + Point Ratio). Chained multi-round brackets
+  // stay highlighted unless confirmed otherwise.
+  const isBracketStillReachable = (c: BracketCard): boolean => {
+    if (!poolHasScores || !poolScenario) return true;
+    const feedingRanks = new Set<number>();
+    for (const fp of data.futurePaths) {
+      if (fp.nextPlay === c.bracketName || fp.nextPlayShort === c.bracketName) {
+        feedingRanks.add(fp.rank);
+      }
+    }
+    if (feedingRanks.size === 0 && c.relation === 'direct' && c.detail) {
+      for (const m of c.detail.matchAll(/\b(\d+)(?:st|nd|rd|th)\b/gi)) {
+        const r = parseInt(m[1]);
+        if (r >= 1 && r <= poolScenario.teamCount) feedingRanks.add(r);
+      }
+    }
+    if (feedingRanks.size === 0) return true;
+    return [...feedingRanks].some(r => r >= poolScenario.bestReachable && r <= poolScenario.worstReachable);
+  };
+
   return (
     <>
       {/* Projected Path */}
       {!data.eventComplete && data.projection && data.projection.branches.length > 0 && (() => {
         const proj = data.projection!;
-        const poolStarted = data.futurePaths.some(f => ((f.teamAtRankWon ?? 0) + (f.teamAtRankLost ?? 0)) > 0);
+        const poolStarted = poolHasScores;
         const curRank = poolStarted ? data.currentProjectedRank : -1;
         return (
           <div className="space-y-3">
@@ -107,24 +142,58 @@ export function BracketSection({
                 Prediction hasn’t started — your pool is still 0-0, so no finish is favored yet. This updates as games are played.
               </div>
             )}
+            {poolStarted && poolScenario && !poolScenario.complete && poolScenario.rootingGuide && (
+              <div className="panel !border-accent/40 border-l-4 !border-l-accent bg-[#edf3fc]/45 px-4 py-3 space-y-2">
+                <div>
+                  <div className="eyebrow !text-accent-hi">Waiting on {poolScenario.rootingGuide.matchLabel}</div>
+                  <div className="text-sm font-semibold text-fg mt-0.5">{poolScenario.rootingGuide.headline}</div>
+                </div>
+                <div className="space-y-1.5">
+                  {poolScenario.rootingGuide.outcomes.map((o, oi) => {
+                    const targetFp = data.futurePaths.find(f => f.rank === o.likelyPlace);
+                    return (
+                      <div key={oi} className={`rounded-lg border px-3 py-2 text-xs ${o.favorable ? 'bg-panel border-emerald-200' : 'bg-panel/80 border-line'}`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-fg">{o.label}</span>
+                          <span className={`font-semibold shrink-0 ${o.favorable ? 'text-emerald-700' : 'text-muted'}`}>
+                            {o.placeLabel}{targetFp?.nextPlayShort ? ` · ${targetFp.nextPlayShort}` : ''}
+                          </span>
+                        </div>
+                        <div className="text-muted mt-0.5">{o.detail}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            {poolStarted && poolScenario && !poolScenario.complete && !poolScenario.rootingGuide && poolScenario.statusBanner && (
+              <div className="text-xs font-medium text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+                {poolScenario.statusBanner}
+              </div>
+            )}
             <div className="space-y-2">
               {proj.branches.map((b, i) => {
                 const rank = i + 1;
-                const isCurrent = rank === curRank;
                 const expanded = expandedRanks.has(rank);
                 const child = b.node;
-                const rankNum = parseInt(b.label);
+                const rankNum = parseInt(b.label) || rank;
                 const fp = data.futurePaths.find(f => f.rank === rankNum);
+                const eliminatedAbove = Boolean(poolStarted && poolScenario && rankNum < poolScenario.bestReachable);
+                const clinchedAbove = Boolean(poolStarted && poolScenario && rankNum > poolScenario.worstReachable);
+                const outOfReach = eliminatedAbove || clinchedAbove;
+                const isCurrent = !outOfReach && rank === curRank;
                 return (
-                  <div key={i} className={`panel overflow-hidden ${isCurrent ? '!border-accent/50 border-l-4 !border-l-accent' : ''}`}>
+                  <div key={i} className={`panel overflow-hidden ${isCurrent ? '!border-accent/50 border-l-4 !border-l-accent' : outOfReach ? 'opacity-55' : ''}`}>
                     <button
                       onClick={() => onToggleRank(rank)}
                       className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-panel-2/50 active:bg-panel-2 transition-colors"
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className={`text-sm font-semibold ${isCurrent ? 'text-accent-hi' : 'text-fg'}`}>{b.label} in pool</span>
+                          <span className={`text-sm font-semibold ${isCurrent ? 'text-accent-hi' : outOfReach ? 'text-muted line-through' : 'text-fg'}`}>{b.label} in pool</span>
                           {isCurrent && <span className="text-[10px] font-bold uppercase tracking-wide text-accent-hi bg-[#edf3fc] border border-accent/25 rounded-md px-1.5 py-0.5">On track now</span>}
+                          {eliminatedAbove && <span className="text-[10px] font-bold uppercase tracking-wide text-rose-700 bg-rose-50 border border-rose-200 rounded-md px-1.5 py-0.5">Eliminated</span>}
+                          {clinchedAbove && <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-1.5 py-0.5">Clinched above</span>}
                         </div>
                         {poolStarted && fp?.teamAtRankName && fp.teamAtRankWon != null && fp.teamAtRankLost != null && (
                           <div className={`text-xs mt-0.5 truncate tnum ${fp.isUs ? 'text-accent-hi font-medium' : 'text-muted'}`}>
@@ -227,11 +296,13 @@ export function BracketSection({
           const played = activeName === c.bracketName;
           const confirmed = c.confirmed || played;
           const onPath = c.relation !== 'other' || played;
-          const highlight = onPath && (!placementKnown || confirmed);
+          const stillPossible = confirmed || isBracketStillReachable(c);
+          const highlight = onPath && stillPossible && (!placementKnown || confirmed);
           const predicted = highlight && !confirmed;
+          const eliminatedPath = onPath && !stillPossible && !placementKnown;
           const startTime = viewFor(c.bracketName)?.startTime || c.time;
           return (
-            <div key={c.bracketName} className={`panel overflow-hidden ${highlight ? '!border-accent/45 border-l-4 !border-l-accent' : ''}`}>
+            <div key={c.bracketName} className={`panel overflow-hidden ${highlight ? '!border-accent/45 border-l-4 !border-l-accent' : eliminatedPath ? 'opacity-65' : ''}`}>
               <div className="px-4 pt-4 pb-3">
                 {predicted && (
                   <div className="mb-2">
@@ -239,8 +310,15 @@ export function BracketSection({
                       ◆ Prediction · you could land here
                     </span>
                     <div className="mt-1 text-xs text-muted">
-                      Highlighted because a pool finish leads here. Matchups (e.g. “Winner of Match 1”) lock in as games finish.
+                      Highlighted because a reachable pool finish leads here. Matchups (e.g. “Winner of Match 1”) lock in as games finish.
                     </div>
+                  </div>
+                )}
+                {eliminatedPath && (
+                  <div className="mb-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-ink border border-line px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-faint">
+                      Out of reach
+                    </span>
                   </div>
                 )}
                 {highlight && confirmed && (

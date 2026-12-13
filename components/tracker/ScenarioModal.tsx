@@ -18,7 +18,11 @@ export function ScenarioModal({ pool, onClose }: { pool: PoolInfo; onClose: () =
             <div className="text-muted text-xs mt-0.5">{s.poolName} · {s.teamCount} teams, {s.matchesEach} match{s.matchesEach === 1 ? '' : 'es'} each</div>
             {s.opponents.length > 0 && <div className="text-faint text-xs mt-0.5">vs {s.opponents.join(' · ')}</div>}
             {(s.currentWins + s.currentLosses) > 0 && !s.complete && (
-              <div className="text-fg text-xs font-medium mt-1 tnum">Currently {s.currentWins}-{s.currentLosses}, {s.remaining} to play</div>
+              <div className="text-fg text-xs font-medium mt-1 tnum">
+                {s.waitingOnOthers
+                  ? `Finished ${s.currentWins}-${s.currentLosses} · waiting on remaining pool match`
+                  : `Currently ${s.currentWins}-${s.currentLosses}, ${s.remaining} to play`}
+              </div>
             )}
           </div>
 
@@ -31,6 +35,21 @@ export function ScenarioModal({ pool, onClose }: { pool: PoolInfo; onClose: () =
           {s.complete ? (
             <div className="bg-panel-2 rounded-xl px-3 py-2.5 text-sm text-fg">
               Pool complete — you finished {s.finishText || `${s.currentWins}-${s.currentLosses}`}.
+            </div>
+          ) : s.waitingOnOthers && s.rootingGuide ? (
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-accent-hi">
+                Waiting on {s.rootingGuide.matchLabel}
+              </div>
+              {s.rootingGuide.outcomes.map((o, i) => (
+                <div key={i} className={`rounded-xl px-3 py-2.5 border ${o.favorable ? 'bg-emerald-50/70 border-emerald-200' : 'bg-ink border-line'}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-sm font-semibold text-fg">{o.label}</div>
+                    <span className={`text-xs font-semibold shrink-0 ${o.favorable ? 'text-emerald-700' : 'text-muted'}`}>{o.placeLabel}</span>
+                  </div>
+                  <div className="text-xs text-muted mt-0.5">{o.detail}</div>
+                </div>
+              ))}
             </div>
           ) : (
             <div className="space-y-2">
