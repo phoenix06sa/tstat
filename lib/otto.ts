@@ -1388,11 +1388,29 @@ export function buildOttoTournamentData(
   matches.sort((a, b) => a.timestamp - b.timestamp);
   workAssignments.sort((a, b) => a.timestamp - b.timestamp);
 
-  // 3) Compute finish ranges for final-round brackets & final-round pools
+  // 3) Compute finish ranges for playoff brackets & Round 2+ playoff pools.
+  // Exclude Round 1 stepping-stone crossovers (they render under Crossover Rounds),
+  // and keep Round 3+ Championship brackets anchored at 1st..K while sibling
+  // Round 2 groups (e.g. Gold A + Gold B Pool + Gold C Pool, Silver A + Silver B)
+  // share their tier's combined finish range.
   const totalTeams = standings.length || allPools.reduce((sum, p) => sum + (p.teams?.length || 0), 0);
   const finishRangeByUuid = new Map<string, { best: number; worst: number }>();
 
-  // Identify final-round plays (typically Round 2+ or sole brackets) sorted by tier priority
+  const isCrossoverBracket = (b: OttoBracketSummary): boolean =>
+    /crossover/i.test(b.name || '') || /^R1X/i.test(b.display_name || '');
+
+  const roundNumOf = (dn?: string | null): number => {
+    const m = (dn || '').match(/^R(\d+)/i);
+    return m ? Number(m[1]) : 0;
+  };
+
+  const tierGroupKey = (name: string): string =>
+    (name || '')
+      .replace(/\b(Bracket|Pool|Group|Flight)\b/gi, '')
+      .replace(/\s+[A-Z]$/i, '')
+      .trim()
+      .toLowerCase() || (name || '').toLowerCase();
+
   const maxDateStart = Math.max(
     0,
     ...allBracketSummaries.map(b => b.date_start || 0),
@@ -1400,9 +1418,20 @@ export function buildOttoTournamentData(
   );
   const lastDayYmd = ottoTsToDate(maxDateStart);
 
-  // Pre-compute bracket team counts so finish ranges partition 1..totalTeams cleanly
-  const finalRoundItems: { uuid: string; name: string; count: number; prio: number }[] = [];
-  for (const b of allBracketSummaries) {
+  const laterRoundPools = allPools.filter(p =>
+    /^R([2-9]|\d{2})/i.test(p.display_name || '')
+    || (lastDayYmd && ottoTsToDate(p.date_start) === lastDayYmd && !/^R1/i.test(p.display_name || '')),
+  );
+
+  const playoffBrackets = allBracketSummaries.filter(b => !isCrossoverBracket(b));
+  const hasRound2Playoffs = playoffBrackets.some(b => roundNumOf(b.display_name) === 2)
+    || laterRoundPools.some(p => roundNumOf(p.display_name) === 2);
+
+  type PlayoffRangeItem = { uuid: string; name: string; count: number; prio: number; tier: string; roundNum: number };
+  const tierItems: PlayoffRangeItem[] = [];
+  const champRoundItems: PlayoffRangeItem[] = [];
+
+  for (const b of playoffBrackets) {
     const detail = bracketsByUuid[b.uuid];
     const ms = detail?.matches || [];
     const entrySlots = new Set<string>();
@@ -1413,36 +1442,56 @@ export function buildOttoTournamentData(
       if (s2 && !/^(Winner|Loser)\s+of/i.test(s2)) entrySlots.add(s2);
     }
     const count = entrySlots.size || (ms.length > 0 ? Math.min(totalTeams, ms.length + 1) : 0);
-    if (count > 0) {
-      finalRoundItems.push({
-        uuid: b.uuid,
-        name: b.name || b.display_name,
-        count,
-        prio: tierSortPriority(b.name || b.display_name),
-      });
-    }
+    if (count === 0) continue;
+    const rn = roundNumOf(b.display_name);
+    const item: PlayoffRangeItem = {
+      uuid: b.uuid,
+      name: b.name || b.display_name,
+      count,
+      prio: tierSortPriority(b.name || b.display_name),
+      tier: tierGroupKey(b.name || b.display_name),
+      roundNum: rn,
+    };
+    if (hasRound2Playoffs && rn >= 3) champRoundItems.push(item);
+    else tierItems.push(item);
   }
-  // Include final-day non-Round-1 pools (e.g. Silver / Bronze pools on Sunday)
-  for (const p of allPools) {
-    const isLaterRound = /^R([2-9]|\d{2})/i.test(p.display_name || '')
-      || (lastDayYmd && ottoTsToDate(p.date_start) === lastDayYmd && !/^R1/i.test(p.display_name || ''));
-    if (isLaterRound) {
-      const count = (p.pb_stats || []).length || (p.teams || []).length;
-      if (count > 0) {
-        finalRoundItems.push({
-          uuid: p.uuid,
-          name: p.name || p.display_name,
-          count,
-          prio: tierSortPriority(p.name || p.display_name),
-        });
-      }
-    }
+
+  for (const p of laterRoundPools) {
+    const count = (p.pb_stats || []).length || (p.teams || []).length;
+    if (count === 0) continue;
+    tierItems.push({
+      uuid: p.uuid,
+      name: p.name || p.display_name,
+      count,
+      prio: tierSortPriority(p.name || p.display_name),
+      tier: tierGroupKey(p.name || p.display_name),
+      roundNum: roundNumOf(p.display_name),
+    });
   }
-  finalRoundItems.sort((a, b) => a.prio - b.prio || naturalCompare(a.name, b.name));
+
+  // Round 3+ championship brackets decide the top spots of their tier (e.g. 1st-3rd)
+  for (const cItem of champRoundItems) {
+    finishRangeByUuid.set(cItem.uuid, { best: 1, worst: cItem.count });
+  }
+
+  // Group Round 2 sibling pools/brackets by tier (e.g. Gold A + Gold B Pool + Gold C Pool)
+  const tierGroups = new Map<string, { prio: number; items: PlayoffRangeItem[] }>();
+  for (const item of tierItems) {
+    if (!tierGroups.has(item.tier)) tierGroups.set(item.tier, { prio: item.prio, items: [] });
+    const g = tierGroups.get(item.tier)!;
+    g.prio = Math.min(g.prio, item.prio);
+    g.items.push(item);
+  }
+  const orderedGroups = [...tierGroups.entries()].sort((a, b) => a[1].prio - b[1].prio || naturalCompare(a[0], b[0]));
   let offset = 0;
-  for (const item of finalRoundItems) {
-    finishRangeByUuid.set(item.uuid, { best: offset + 1, worst: offset + item.count });
-    offset += item.count;
+  for (const [, group] of orderedGroups) {
+    const groupTotal = group.items.reduce((s, x) => s + x.count, 0);
+    const best = offset + 1;
+    const worst = offset + groupTotal;
+    for (const item of group.items) {
+      finishRangeByUuid.set(item.uuid, { best, worst });
+    }
+    offset += groupTotal;
   }
 
   // 4) Parse all brackets
@@ -1473,6 +1522,7 @@ export function buildOttoTournamentData(
   // 5) Build futurePaths & projection from seedPoolRaw.pb_finishes
   const ourStandingsIdx = seedPoolStandings.findIndex(s => s.isUs);
   const currentProjectedRank = ourStandingsIdx >= 0 ? ourStandingsIdx + 1 : 1;
+  const seedPoolName = seedPoolRaw ? formatPoolFullName(seedPoolRaw.display_name, seedPoolRaw.name) : (primaryPool?.poolName || 'pool play');
 
   const futurePaths: {
     finishText: string; rank: number; isUs: boolean; teamAtRank?: string;
@@ -1487,8 +1537,14 @@ export function buildOttoTournamentData(
 
   const targetRanksByBracketUuid = new Map<string, number[]>();
 
-  if (seedPoolRaw?.pb_finishes && seedPoolRaw.pb_finishes.length > 0) {
-    seedPoolRaw.pb_finishes.forEach((fin, idx) => {
+  const seedFinishes = seedPoolRaw?.pb_finishes || [];
+  const anySeedFinishAdvances = seedFinishes.some(fin => {
+    const nm = fin.next_match;
+    return Boolean(nm?.external?.pool_bracket_info?.uuid || (nm?.display_name && !/complete/i.test(nm.display_name)));
+  });
+
+  if (seedPoolRaw && anySeedFinishAdvances) {
+    seedFinishes.forEach((fin, idx) => {
       const rank = idx + 1;
       const nm = fin.next_match;
       const nr = fin.next_ref;
@@ -1497,9 +1553,7 @@ export function buildOttoTournamentData(
       const isTargetBracket = info?.is_pool === 0;
       const targetBracket = targetUuid ? parsedBracketByUuid.get(targetUuid) : undefined;
       const targetPool = targetUuid ? poolByUuid.get(targetUuid) : undefined;
-
-      // Skip "Tournament play complete" sentinel rows when pool is already final round
-      if (!targetUuid && (!nm?.display_name || /complete/i.test(nm.display_name))) return;
+      const isDoneRow = !targetUuid && (!nm?.display_name || /complete/i.test(nm.display_name));
 
       const standingRow = seedPoolStandings[idx];
       const nextIso = ottoTsToLocalIso(nm?.secs_start);
@@ -1507,8 +1561,8 @@ export function buildOttoTournamentData(
       const fr = targetUuid ? finishRangeByUuid.get(targetUuid) : undefined;
       const finishRange = fr ? `${ordinal(fr.best)}–${ordinal(fr.worst)}` : '';
 
-      let nextPlay = nm?.display_name || '';
-      let nextPlayShort = nm?.display_name || '';
+      let nextPlay = isDoneRow ? 'Tournament play complete' : (nm?.display_name || '');
+      let nextPlayShort = isDoneRow ? 'Done' : (nm?.display_name || '');
       let nextType: 'pool' | 'bracket' | null = null;
       let nextOpponents: string[] | undefined;
 
@@ -1523,6 +1577,9 @@ export function buildOttoTournamentData(
         nextPlay = formatPoolFullName(targetPool.display_name, targetPool.name);
         nextPlayShort = targetPool.name || targetPool.display_name;
         nextType = 'pool';
+        const list = targetRanksByBracketUuid.get(targetUuid) || [];
+        list.push(rank);
+        targetRanksByBracketUuid.set(targetUuid, list);
         const ourRef = `${ordinal(rank)}-${seedPoolRaw.display_name}`.toLowerCase();
         nextOpponents = (targetPool.pb_stats || [])
           .map(s => s.name)
@@ -1538,11 +1595,11 @@ export function buildOttoTournamentData(
         teamAtRank: standingRow?.teamName,
         nextPlay,
         nextPlayShort,
-        court: nm?.court || '',
-        time: fmtTime(nextIso) || (nm?.start_time_string || '').replace(/\u202f/g, ' '),
-        bracketDate: fmtDate(nextIso),
-        workCourt: nr?.court || null,
-        workTime: fmtTime(refIso) || (nr?.start_time_string ? nr.start_time_string.replace(/\u202f/g, ' ') : null),
+        court: isDoneRow ? '' : (nm?.court || ''),
+        time: isDoneRow ? '' : (fmtTime(nextIso) || (nm?.start_time_string || '').replace(/\u202f/g, ' ')),
+        bracketDate: isDoneRow ? '' : fmtDate(nextIso),
+        workCourt: isDoneRow ? null : (nr?.court || null),
+        workTime: isDoneRow ? null : (fmtTime(refIso) || (nr?.start_time_string ? nr.start_time_string.replace(/\u202f/g, ' ') : null)),
         finishRange: finishRange || undefined,
         bracketRounds: targetBracket?.bracketRounds,
         bracketTeamCount: targetBracket?.teamCount,
@@ -1559,7 +1616,7 @@ export function buildOttoTournamentData(
   // 6) Build projection tree for Projected Path section
   const projection = futurePaths.length > 0 && seedPoolRaw
     ? {
-        name: formatPoolFullName(seedPoolRaw.display_name, seedPoolRaw.name),
+        name: seedPoolName,
         kind: 'pool' as const,
         branches: futurePaths.map(fp => ({
           label: ordinal(fp.rank),
@@ -1594,18 +1651,24 @@ export function buildOttoTournamentData(
       }
     : null;
 
-  // 7) Build bracketCards
+  // 7) Build bracketCards (all Brackets + Round 2+ playoff Pools such as Gold B Pool / Gold C Pool / Silver Pool)
+  const bracketSummaryByUuid = new Map(allBracketSummaries.map(b => [b.uuid, b]));
   const bracketCards = parsedBrackets.map(pb => {
+    const rawSum = bracketSummaryByUuid.get(pb.uuid);
+    const isCrossover = rawSum ? isCrossoverBracket(rawSum) : false;
+    const rn = rawSum ? roundNumOf(rawSum.display_name) : 0;
     const fr = finishRangeByUuid.get(pb.uuid);
-    const finishRange = fr
-      ? `${ordinal(fr.best)}–${ordinal(fr.worst)}`
-      : (pb.teamCount > 0 ? `1st–${ordinal(pb.teamCount)}` : '1st–2nd');
+    const finishRange = isCrossover
+      ? ''
+      : fr
+        ? `${ordinal(fr.best)}–${ordinal(fr.worst)}`
+        : (pb.teamCount > 0 ? `1st–${ordinal(pb.teamCount)}` : '1st–2nd');
     const feedingRanks = targetRanksByBracketUuid.get(pb.uuid) || [];
     const relation: 'direct' | 'chained' | 'other' = feedingRanks.length > 0 || pb.hasOurTeam ? 'direct' : 'other';
     const detail = pb.hasOurTeam
       ? 'Your team is slotted in this bracket'
       : feedingRanks.length > 0
-        ? `If you finish ${feedingRanks.map(ordinal).join(' or ')} in ${primaryPool?.poolName || 'pool play'}`
+        ? `If you finish ${feedingRanks.map(ordinal).join(' or ')} in ${seedPoolName}`
         : '';
 
     return {
@@ -1617,10 +1680,135 @@ export function buildOttoTournamentData(
       bracketRounds: pb.bracketRounds,
       relation,
       detail,
-      sortKey: fr ? fr.best : tierSortPriority(pb.bracketName) * 100,
+      sortKey: isCrossover
+        ? -100
+        : (hasRound2Playoffs && rn >= 3)
+          ? 0
+          : (fr ? fr.best * 10 + tierSortPriority(pb.bracketName) : tierSortPriority(pb.bracketName) * 100),
       confirmed: pb.hasOurTeam,
     };
-  }).sort((a, b) => a.sortKey - b.sortKey || naturalCompare(a.bracketName, b.bracketName));
+  });
+
+  // Also add Round 2+ playoff pools (e.g., Gold B Pool, Gold C Pool, Silver Pool, Bronze Pool)
+  // so Sunday playoff groups show together alongside sibling brackets like Gold A.
+  for (const p of laterRoundPools) {
+    const pCardName = (p.name || p.display_name || '').trim();
+    const displayCardName = /\bpool\b/i.test(pCardName) ? pCardName : `${pCardName} Pool`;
+    if (bracketCards.some(c => c.bracketName.toLowerCase() === displayCardName.toLowerCase())) continue;
+
+    const isOurPool = (p.teams || []).some(t => String(t.team_id) === TEAM_ID)
+      || (p.pb_stats || []).some(s => String(s.team_id) === TEAM_ID);
+    const feedingRanks = targetRanksByBracketUuid.get(p.uuid) || [];
+    const fr = finishRangeByUuid.get(p.uuid);
+    const finishRange = fr ? `${ordinal(fr.best)}–${ordinal(fr.worst)}` : '1st–3rd';
+    const poolCount = (p.pb_stats || []).length || (p.teams || []).length;
+    const poolMatches = [...(p.matches || [])].sort((a, b) => (a.secs_start || 0) - (b.secs_start || 0) || (a.match_number || 0) - (b.match_number || 0));
+
+    let earliestIso = '';
+    const courtsSet = new Set<string>();
+    let populated = (p.teams || []).length > 0;
+    const builtMatches = poolMatches.map((m, idx) => {
+      const iso = ottoTsToLocalIso(m.secs_start);
+      if (iso && (!earliestIso || iso < earliestIso)) earliestIso = iso;
+      const court = resolveCourt(m.court_id, p);
+      if (court) courtsSet.add(court);
+      const t1Id = m.team_id && m.team_id !== '0' ? String(m.team_id) : '';
+      const t2Id = m.opponent_id && m.opponent_id !== '0' ? String(m.opponent_id) : '';
+      if (t1Id || t2Id) populated = true;
+      const t1code = teamCodeById(t1Id);
+      const t2code = teamCodeById(t2Id);
+      const team1 = teamNameById(t1Id, m.source?.team?.name);
+      const team2 = teamNameById(t2Id, m.source?.opponent?.name);
+      const isUs1 = t1Id === TEAM_ID;
+      const isUs2 = t2Id === TEAM_ID;
+      const rawSets = (m.results?.sets || []).map(parseSetScore).filter((x): x is [number, number] => x !== null);
+      const hasScores = Boolean(m.results?.winner_team?.roster_team_id || rawSets.length > 0);
+      if (hasScores) populated = true;
+      const winnerId = m.results?.winner_team?.roster_team_id ? String(m.results.winner_team.roster_team_id) : '';
+      const team1Won = hasScores && !!t1Id && winnerId === t1Id;
+      const team2Won = hasScores && !!t2Id && winnerId === t2Id;
+      const sets = rawSets.map(([a, b]) => ({
+        us: isUs2 ? b : a,
+        them: isUs2 ? a : b,
+      }));
+      return {
+        matchId: m.match_number || idx + 1,
+        matchName: `Match ${m.match_number || idx + 1}`,
+        time: fmtTime(iso),
+        court,
+        team1,
+        team2,
+        team1code: t1code,
+        team2code: t2code,
+        resolvedTeam1: team1,
+        resolvedTeam2: team2,
+        hasUs: isUs1 || isUs2,
+        hasScores,
+        team1Won,
+        team2Won,
+        weWon: hasScores && (isUs1 || isUs2) ? (isUs1 ? team1Won : team2Won) : null,
+        sets,
+        depth: 0,
+        isWinnersSide: true,
+      };
+    });
+
+    const poolRounds = builtMatches.length > 0
+      ? [{
+          label: 'Pool Matches',
+          matches: builtMatches.map(m => ({
+            matchName: m.matchName,
+            team1: m.team1,
+            team2: m.team2,
+            court: m.court,
+            time: m.time,
+            isPlacement: false,
+            hasUs: m.hasUs || feedingRanks.length > 0,
+          })),
+        }]
+      : [];
+
+    if (builtMatches.length > 0) {
+      activeBrackets[displayCardName] = {
+        bracketName: displayCardName,
+        completeName: formatPoolFullName(p.display_name, p.name),
+        courts: [...courtsSet].sort(naturalCompare),
+        winnersRounds: [{ label: 'Pool Matches', isChampPath: false, matches: builtMatches }],
+        placementMatches: [],
+        totalMatches: builtMatches.length,
+        startTime: fmtTime(earliestIso),
+        populated,
+        finishRange: fr ? { best: ordinal(fr.best), worst: ordinal(fr.worst), note: `${ordinal(fr.best)}–${ordinal(fr.worst)}` } : null,
+      };
+    }
+
+    // If our team is in this Round 2 pool AND this pool still feeds a later Championship bracket,
+    // leave `confirmed: false` so the Championship bracket keeps its "Prediction · you could land here" banner.
+    const feedsLaterRound = isOurPool && seedPoolRaw?.uuid === p.uuid && anySeedFinishAdvances;
+    const relation: 'direct' | 'chained' | 'other' = (isOurPool || feedingRanks.length > 0) ? 'direct' : 'other';
+    const detail = isOurPool
+      ? (feedsLaterRound
+          ? 'Your Sunday group · finish 1st to advance to the Championship'
+          : 'Your team is slotted in this playoff pool')
+      : feedingRanks.length > 0
+        ? `If you finish ${feedingRanks.map(ordinal).join(' or ')} in ${seedPoolName}`
+        : '';
+
+    bracketCards.push({
+      bracketName: displayCardName,
+      finishRange,
+      bracketDate: fmtDate(earliestIso || ottoTsToLocalIso(p.date_start)),
+      time: fmtTime(earliestIso),
+      teamCount: poolCount,
+      bracketRounds: poolRounds,
+      relation,
+      detail,
+      sortKey: fr ? fr.best * 10 + tierSortPriority(displayCardName) : tierSortPriority(displayCardName) * 100,
+      confirmed: isOurPool && !feedsLaterRound,
+    });
+  }
+
+  bracketCards.sort((a, b) => a.sortKey - b.sortKey || naturalCompare(a.bracketName, b.bracketName));
 
   // 8) Build finalStandings from divisionTeamsStanding when official ranks exist
   const rankedStandings = standings

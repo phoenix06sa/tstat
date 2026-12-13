@@ -382,12 +382,14 @@ test('OTTO Event upcoming tournament: 2026 FAST Warm Up 12 Club (pools, future p
   assert.equal(data.futurePaths[2].nextType, 'pool');
   assert.match(data.futurePaths[2].nextPlay, /Silver/i);
 
-  // Bracket cards & projection tree
-  assert.equal(data.bracketCards.length, 1);
+  // Bracket cards & projection tree (Gold Bracket + Sunday Silver Pool & Bronze Pool)
+  assert.equal(data.bracketCards.length, 3);
   assert.equal(data.bracketCards[0].bracketName, 'Gold Bracket');
   assert.equal(data.bracketCards[0].finishRange, '1st–6th');
   assert.equal(data.bracketCards[0].relation, 'direct');
   assert.ok(data.bracketCards[0].bracketRounds.length >= 2);
+  assert.ok(data.bracketCards.some(c => /Silver Pool/i.test(c.bracketName) && c.finishRange === '7th–9th'));
+  assert.ok(data.bracketCards.some(c => /Bronze Pool/i.test(c.bracketName) && c.finishRange === '10th–12th'));
   assert.ok(data.projection && data.projection.branches.length === 4);
 
   // Event notes parsed cleanly from HTML
@@ -519,4 +521,40 @@ test('Live pool scenarios: 1st stays alive when our point ratio leads, and locks
   assert.equal(done.complete, true);
   assert.equal(done.waitingOnOthers, false);
   assert.deepEqual(done.reachableRanks, [2]);
+});
+
+test('OTTO Event mixed Sunday pools + brackets: 2026 FAST Warm Up 15 Open (AJV 15 adidas)', () => {
+  const bundle = loadFixture('otto-fast-warmup-15o');
+  const data = buildOttoTournamentData(bundle, 'G15AJVBA1LS');
+  assert.ok(data, 'should resolve AJV 15 adidas');
+  assert.equal(data.event, '2026 FAST Warm Up');
+  assert.equal(data.division, '15 Open');
+  assert.equal(data.pools.length, 2, 'AJV played Saturday Pool 2 + Sunday Gold B Pool');
+
+  // Projected Path for Sunday Gold B Pool must show ALL 3 places (1st advances, 2nd & 3rd complete)
+  assert.equal(data.futurePaths.length, 3);
+  assert.equal(data.futurePaths[0].rank, 1);
+  assert.equal(data.futurePaths[0].nextPlay, 'Gold Championship Bracket');
+  assert.equal(data.futurePaths[1].rank, 2);
+  assert.match(data.futurePaths[1].nextPlay, /complete/i);
+  assert.equal(data.futurePaths[2].rank, 3);
+  assert.match(data.futurePaths[2].nextPlay, /complete/i);
+  assert.ok(data.projection && data.projection.branches.length === 3);
+
+  // Bracket Play cards must include Gold Championship + Gold A + Gold B Pool + Gold C Pool + Silver A + Silver B
+  const divisionCards = data.bracketCards.filter(c => c.finishRange);
+  const crossoverCards = data.bracketCards.filter(c => !c.finishRange);
+  assert.equal(crossoverCards.length, 3, 'Saturday Crossover 1-3 belong in Crossover Rounds');
+  const divNames = divisionCards.map(c => c.bracketName);
+  assert.ok(divNames.includes('Gold Championship Bracket'), `missing Gold Championship in ${divNames}`);
+  assert.ok(divNames.includes('Gold A Bracket'), `missing Gold A in ${divNames}`);
+  assert.ok(divNames.includes('Gold B Pool'), `missing Gold B Pool in ${divNames}`);
+  assert.ok(divNames.includes('Gold C Pool'), `missing Gold C Pool in ${divNames}`);
+  assert.ok(divNames.includes('Silver A Bracket'), `missing Silver A in ${divNames}`);
+  assert.ok(divNames.includes('Silver B Bracket'), `missing Silver B in ${divNames}`);
+  // Gold Championship should stay a live prediction (not suppressed by Gold B Pool)
+  const champCard = divisionCards.find(c => c.bracketName === 'Gold Championship Bracket')!;
+  assert.equal(champCard.relation, 'direct');
+  assert.match(champCard.detail, /1st in Round 2 Gold B Pool/i);
+  assert.equal(divisionCards.find(c => c.bracketName === 'Gold B Pool')!.confirmed, false);
 });
