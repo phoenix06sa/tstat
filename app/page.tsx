@@ -802,7 +802,6 @@ function HomeContent() {
         )}
 
         {view === 'hub' && (() => {
-          const upcomingWork = data?.workAssignments.length || 0;
           const tiles: {
             target: View | null;
             emoji: string;
@@ -810,12 +809,9 @@ function HomeContent() {
             desc: string;
             badge?: string;
             beta?: boolean;
-            primary?: boolean;
           }[] = [
-            { target: 'tracker', emoji: '🏐', title: 'Live Tracker', desc: 'Your team: matches & bracket path', primary: true },
             { target: 'pools', emoji: '🏟️', title: 'Division Pool Play', desc: 'Everyone’s pools & standings' },
             { target: 'courts', emoji: '📍', title: 'Court Play', desc: 'Find teams by floor', beta: true },
-            { target: 'work', emoji: '🧹', title: 'Work Schedule', desc: 'When & where your team reffs', badge: upcomingWork ? `${upcomingWork} upcoming` : undefined },
             { target: 'seeds', emoji: '🔢', title: 'Starting Seeds', desc: 'Pre-tournament overall ranking' },
             { target: 'standings', emoji: '🏆', title: 'Final Standings', desc: data?.eventComplete ? 'Final results are in' : 'Posts at end of tournament' },
           ];
@@ -829,14 +825,14 @@ function HomeContent() {
                     onClick={() => t.target && openView(t.target)}
                     disabled={!t.target}
                     className={`text-left panel p-4 min-h-32 flex flex-col ${
-                      t.primary ? '!border-accent/35' : ''
-                    } ${t.target ? 'panel-hover' : 'opacity-50 cursor-default'}`}
+                      t.target ? 'panel-hover' : 'opacity-50 cursor-default'
+                    }`}
                   >
-                    <div className={`monogram w-10 h-10 text-xl mb-2.5 ${t.primary ? '!border-accent/30 !bg-[#edf3fc]' : ''}`}>
+                    <div className="monogram w-10 h-10 text-xl mb-2.5">
                       {t.emoji}
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <div className={`heading text-sm ${t.primary ? 'text-accent-hi' : 'text-fg'}`}>{t.title}</div>
+                      <div className="heading text-sm text-fg">{t.title}</div>
                       {t.beta && (
                         <span className="text-[10px] font-bold uppercase tracking-wide text-amber-800 bg-amber-50 border border-amber-200 rounded px-1 py-0.5 leading-none">Beta</span>
                       )}

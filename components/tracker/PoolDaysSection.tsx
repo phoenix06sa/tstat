@@ -1,7 +1,7 @@
 'use client';
 
 import type { PoolInfo, PoolMatch, SetScore, TournamentData, WorkAssignment } from './types';
-import { dateKey, splitDateLabel } from './types';
+import { clubTeamCode, dateKey, splitDateLabel } from './types';
 import { SectionHeader } from './SectionHeader';
 
 export function SetScores({ sets, hasScores, eventComplete }: { sets: SetScore[]; hasScores: boolean; eventComplete?: boolean }) {
@@ -47,6 +47,7 @@ export function PoolDaysSection({ data, part, onScenario }: {
     | { kind: 'work'; timestamp: number; work: WorkAssignment };
 
   const entriesByDate: Record<string, DayEntry[]> = {};
+  const standaloneWork: WorkAssignment[] = [];
   for (const m of data.matches.filter(m => m.isPoolPlay)) {
     const d = m.date || 'Date TBA';
     if (!entriesByDate[d]) entriesByDate[d] = [];
@@ -56,18 +57,22 @@ export function PoolDaysSection({ data, part, onScenario }: {
     const d = w.date || '';
     if (d && entriesByDate[d]) {
       entriesByDate[d].push({ kind: 'work', timestamp: w.timestamp ?? Number.MAX_SAFE_INTEGER, work: w });
+    } else {
+      standaloneWork.push(w);
     }
   }
+  standaloneWork.sort((a, b) => (a.timestamp ?? Number.MAX_SAFE_INTEGER) - (b.timestamp ?? Number.MAX_SAFE_INTEGER));
   for (const d of Object.keys(entriesByDate)) {
     entriesByDate[d].sort((a, b) => a.timestamp - b.timestamp);
   }
   const year = (data.dates.match(/\b(20\d{2})\b/) || [])[1] || '';
 
-  const workCard = (w: WorkAssignment, key: string) => (
+  const workCard = (w: WorkAssignment, key: string, showDate = false) => (
     <div key={key} className="bg-amber-50/80 rounded-xl border border-amber-200 px-4 py-3 flex items-center justify-between gap-3">
       <div className="min-w-0">
         <div className="flex items-center gap-2 mb-0.5 flex-wrap">
           <span className="text-[11px] font-bold uppercase tracking-wide bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-md">🧹 Work / Ref</span>
+          {showDate && w.date && <span className="text-xs text-muted font-medium">{w.date}</span>}
           {w.time && <span className="text-xs text-fg font-mono font-medium tnum">{w.time}</span>}
           {w.court && <span className="text-xs text-muted">{w.court}</span>}
         </div>
@@ -76,34 +81,42 @@ export function PoolDaysSection({ data, part, onScenario }: {
     </div>
   );
 
-  const matchCard = (m: PoolMatch, i: number) => (
-    <div key={i} className={`panel p-4 ${
-      m.weWon === true ? '!border-emerald-300 border-l-4 !border-l-emerald-500' :
-      m.weWon === false ? '!border-rose-300 border-l-4 !border-l-rose-500' : ''
-    }`}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex-1">
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <span className="text-xs text-muted font-mono">{m.matchName}</span>
-            <span className="text-xs text-fg font-mono font-medium tnum">{m.time}</span>
-            <span className="text-xs text-muted">{m.court}</span>
-            {m.isPoolPlay && <span className="text-[11px] font-medium bg-[#edf3fc] text-accent-hi border border-accent/20 px-1.5 py-0.5 rounded-md">Pool</span>}
-            {!m.isPoolPlay && <span className="text-[11px] font-medium bg-violet-50 text-violet-700 border border-violet-200 px-1.5 py-0.5 rounded-md">Bracket</span>}
+  const matchCard = (m: PoolMatch, i: number) => {
+    const oppCode = clubTeamCode(m.opponentCode);
+    return (
+      <div key={i} className={`panel p-4 ${
+        m.weWon === true ? '!border-emerald-300 border-l-4 !border-l-emerald-500' :
+        m.weWon === false ? '!border-rose-300 border-l-4 !border-l-rose-500' : ''
+      }`}>
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-1 flex-wrap">
+              <span className="text-xs text-muted font-mono">{m.matchName}</span>
+              <span className="text-xs text-fg font-mono font-medium tnum">{m.time}</span>
+              <span className="text-xs text-muted">{m.court}</span>
+              {m.isPoolPlay && <span className="text-[11px] font-medium bg-[#edf3fc] text-accent-hi border border-accent/20 px-1.5 py-0.5 rounded-md">Pool</span>}
+              {!m.isPoolPlay && <span className="text-[11px] font-medium bg-violet-50 text-violet-700 border border-violet-200 px-1.5 py-0.5 rounded-md">Bracket</span>}
+            </div>
+            {(m.opponent || '').trim()
+              ? (
+                <div className="heading text-fg text-base">
+                  vs {m.opponent}
+                  {oppCode && <span className="ml-1.5 text-[11px] font-mono font-normal text-faint">{oppCode}</span>}
+                </div>
+              )
+              : <div className="font-semibold text-faint italic text-base">Opponent TBD</div>}
+            <SetScores sets={m.sets} hasScores={m.hasScores} eventComplete={data.eventComplete} />
           </div>
-          {(m.opponent || '').trim()
-            ? <div className="heading text-fg text-base">vs {m.opponent}</div>
-            : <div className="font-semibold text-faint italic text-base">Opponent TBD</div>}
-          <SetScores sets={m.sets} hasScores={m.hasScores} eventComplete={data.eventComplete} />
+          {m.weWon !== null && (
+            <div className={`text-xs font-bold px-2.5 py-1 rounded-lg border shrink-0 ${m.weWon ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
+              {m.weWon ? 'WIN' : 'LOSS'}
+            </div>
+          )}
         </div>
-        {m.weWon !== null && (
-          <div className={`text-xs font-bold px-2.5 py-1 rounded-lg border shrink-0 ${m.weWon ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
-            {m.weWon ? 'WIN' : 'LOSS'}
-          </div>
-        )}
+        {m.workTeam && <div className="mt-2.5 text-xs text-muted border-t border-line pt-2">Work: {m.workTeam}</div>}
       </div>
-      {m.workTeam && <div className="mt-2.5 text-xs text-muted border-t border-line pt-2">Work: {m.workTeam}</div>}
-    </div>
-  );
+    );
+  };
 
   const standingsTable = (pool: PoolInfo, dl: { weekday: string; full: string }, showDivider: boolean) => (
     <div className="space-y-3">
@@ -136,19 +149,21 @@ export function PoolDaysSection({ data, part, onScenario }: {
             </tr>
           </thead>
           <tbody>
-            {pool.standings.map((s, i) => (
-              <tr key={i} className={`border-b border-line last:border-0 ${s.isUs ? 'bg-[#edf3fc]' : ''}`}>
-                <td className="px-4 py-3">
-                  <div className={`font-medium ${s.isUs ? 'text-accent-hi font-semibold' : 'text-fg'}`}>
-                    {s.teamName}
-                  </div>
-                  {s.displayCode && <div className="text-faint text-xs">{s.displayCode}</div>}
-                  {s.tiebreaker && (s.matchesWon + s.matchesLost) > 0 && (
-                    <div className={`text-xs mt-0.5 ${s.isUs ? 'text-accent-hi/80' : 'text-muted'}`}>
-                      ↑ {s.tiebreaker}
+            {pool.standings.map((s, i) => {
+              const code = clubTeamCode(s.displayCode || s.teamCode);
+              return (
+                <tr key={i} className={`border-b border-line last:border-0 ${s.isUs ? 'bg-[#edf3fc]' : ''}`}>
+                  <td className="px-4 py-3">
+                    <div className={`font-medium ${s.isUs ? 'text-accent-hi font-semibold' : 'text-fg'}`}>
+                      {s.teamName}
+                      {code && <span className="ml-1.5 text-[11px] font-mono font-normal text-faint">{code}</span>}
                     </div>
-                  )}
-                </td>
+                    {s.tiebreaker && (s.matchesWon + s.matchesLost) > 0 && (
+                      <div className={`text-xs mt-0.5 ${s.isUs ? 'text-accent-hi/80' : 'text-muted'}`}>
+                        ↑ {s.tiebreaker}
+                      </div>
+                    )}
+                  </td>
                 <td className="text-center px-2 py-3 text-fg font-mono font-medium tnum">{s.matchesWon}-{s.matchesLost}</td>
                 <td className="text-center px-2 py-3 text-muted font-mono tnum">{s.setsWon}-{s.setsLost}</td>
                 <td className="text-center px-2 py-3">
@@ -159,7 +174,8 @@ export function PoolDaysSection({ data, part, onScenario }: {
                   ) : <span className="text-faint text-xs">—</span>}
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -219,17 +235,34 @@ export function PoolDaysSection({ data, part, onScenario }: {
   const dayKeys = [...poolsSorted.map(p => dateKey(p.date)), ...sortedDates.map(dateKey), ...bracketKeys].filter(k => k >= 0);
   const pinToday = dayKeys.length > 0 && todayKey >= Math.min(...dayKeys) && todayKey <= Math.max(...dayKeys);
 
+  const standaloneWorkSection = standaloneWork.length > 0 ? (
+    <div className="space-y-3">
+      <SectionHeader
+        emoji="🧹"
+        title="Work / Ref Assignments"
+        subtitle="Bracket &amp; other scheduled ref duties"
+        divider={poolsSorted.length > 0}
+      />
+      <div className="space-y-2">
+        {standaloneWork.map((w, i) => workCard(w, `standalone-work-${i}`, true))}
+      </div>
+    </div>
+  ) : null;
+
   if (!pinToday) {
     if (part === 'earlier') return null;
-    return <>{poolsSorted.map((p, i) => renderPool(p, i, i > 0))}{safetyNet}</>;
+    return <>{poolsSorted.map((p, i) => renderPool(p, i, i > 0))}{safetyNet}{standaloneWorkSection}</>;
   }
 
   const todayAndFuture = poolsSorted.map((_, i) => i).filter(i => { const k = dateKey(poolsSorted[i].date); return k < 0 || k >= todayKey; });
   const earlier = poolsSorted.map((_, i) => i).filter(i => { const k = dateKey(poolsSorted[i].date); return k >= 0 && k < todayKey; })
     .sort((a, b) => dateKey(poolsSorted[b].date) - dateKey(poolsSorted[a].date));
 
+  const todayAndFutureWork = standaloneWork.filter(w => { const k = dateKey(w.date); return k < 0 || k >= todayKey; });
+  const earlierWork = standaloneWork.filter(w => { const k = dateKey(w.date); return k >= 0 && k < todayKey; });
+
   if (part === 'earlier') {
-    if (earlier.length === 0) return null;
+    if (earlier.length === 0 && earlierWork.length === 0) return null;
     return (
       <div className="space-y-5">
         <SectionHeader
@@ -238,7 +271,14 @@ export function PoolDaysSection({ data, part, onScenario }: {
           subtitle="Completed pool rounds from previous days"
           divider
         />
-        <div className="space-y-6">{earlier.map((i, idx) => renderPool(poolsSorted[i], i, idx > 0))}</div>
+        {earlier.length > 0 && (
+          <div className="space-y-6">{earlier.map((i, idx) => renderPool(poolsSorted[i], i, idx > 0))}</div>
+        )}
+        {earlierWork.length > 0 && (
+          <div className="space-y-2">
+            {earlierWork.map((w, i) => workCard(w, `earlier-work-${i}`, true))}
+          </div>
+        )}
       </div>
     );
   }
@@ -252,6 +292,11 @@ export function PoolDaysSection({ data, part, onScenario }: {
           <span className="text-xs text-muted">{todayLabel}</span>
           <div className="h-px flex-1 bg-emerald-200" />
         </div>
+        {todayAndFutureWork.length > 0 && (
+          <div className="space-y-2">
+            {todayAndFutureWork.map((w, i) => workCard(w, `today-work-${i}`, true))}
+          </div>
+        )}
         {todayAndFuture.length > 0 && (
           <div className="space-y-6">{todayAndFuture.map((i, idx) => renderPool(poolsSorted[i], i, idx > 0))}</div>
         )}

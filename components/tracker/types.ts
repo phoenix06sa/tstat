@@ -304,6 +304,14 @@ export function sameTeam(a: string | null | undefined, b: string | null | undefi
   return a.toLowerCase() === b.toLowerCase();
 }
 
+// Return a printable club team code (e.g. "g16alamo2ls"), filtering out bare
+// internal numeric IDs used as fallback keys on high school events.
+export function clubTeamCode(code: string | null | undefined): string {
+  const c = (code || '').trim();
+  if (!c || /^-?\d+$/.test(c)) return '';
+  return c;
+}
+
 export function timeAgo(iso: string): string {
   const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
   if (diff < 60) return `${diff}s ago`;

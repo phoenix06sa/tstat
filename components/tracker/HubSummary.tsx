@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { TournamentData, View } from './types';
+import { clubTeamCode } from './types';
 import { buildScheduleIcs, formatScheduleForChat } from '@/lib/tournament/schedule-export';
 
 export function ScheduleActions({
@@ -101,10 +102,12 @@ export function HubSummary({
   if (ourFinal) {
     return (
       <div className="panel border-l-4 border-l-accent p-4 space-y-3">
-        <button onClick={() => onOpenView('standings')} className="w-full text-left group active:opacity-80">
+        <button onClick={() => onOpenView('tracker')} className="w-full text-left group active:opacity-80">
           <div className="flex items-center justify-between gap-2">
             <span className="eyebrow text-accent-hi">🏆 Tournament Complete</span>
-            <span className="text-xs font-medium text-accent-hi group-hover:underline">Final Standings →</span>
+            <span className="text-xs font-bold text-accent-hi bg-[#edf3fc] border border-accent/30 rounded-lg px-2.5 py-1 group-hover:bg-[#e2ecfa] transition-colors shrink-0">
+              Open Live Tracker →
+            </span>
           </div>
           <div className="mt-1.5 flex items-baseline gap-2.5 flex-wrap">
             <span className="display text-3xl text-fg tnum">
@@ -117,7 +120,7 @@ export function HubSummary({
               </span>
             )}
           </div>
-          <div className="text-xs text-muted mt-0.5">{ourFinal.bracket}</div>
+          <div className="text-xs text-muted mt-0.5">{ourFinal.bracket} · <span className="font-semibold text-fg">Tap to view pool &amp; bracket results</span></div>
         </button>
         <div className="pt-2.5 border-t border-line">
           <ScheduleActions data={data} shareUrl={shareUrl} compact />
@@ -126,22 +129,29 @@ export function HubSummary({
     );
   }
 
+  const nextOppCode = clubTeamCode(nextMatch?.opponentCode);
+
   return (
     <div className="panel border-l-4 border-l-accent p-4 space-y-3">
       {workBeforeMatch && nextWork ? (
-        <button onClick={() => onOpenView('work')} className="w-full text-left group active:opacity-80">
+        <button onClick={() => onOpenView('tracker')} className="w-full text-left group active:opacity-80">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 eyebrow !text-amber-700">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
               Next Up · Work Duty
             </span>
-            <span className="text-xs font-medium text-accent-hi group-hover:underline">Work Schedule →</span>
+            <span className="text-xs font-bold text-accent-hi bg-[#edf3fc] border border-accent/30 rounded-lg px-2.5 py-1 group-hover:bg-[#e2ecfa] transition-colors shrink-0">
+              Open Live Tracker →
+            </span>
           </div>
           <div className="mt-1.5 heading text-lg text-fg tnum">
             {[nextWork.date, nextWork.time].filter(Boolean).join(' · ') || 'Scheduled'}
           </div>
           <div className="text-xs text-muted mt-0.5">
             {[nextWork.court, nextWork.play].filter(Boolean).join(' · ')}
+          </div>
+          <div className="text-xs font-semibold text-fg mt-2">
+            Tap to open Live Tracker (schedule, work &amp; bracket path)
           </div>
         </button>
       ) : nextMatch ? (
@@ -151,10 +161,17 @@ export function HubSummary({
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
               Next Match
             </span>
-            <span className="text-xs font-medium text-accent-hi group-hover:underline">Live Tracker →</span>
+            <span className="text-xs font-bold text-accent-hi bg-[#edf3fc] border border-accent/30 rounded-lg px-2.5 py-1 group-hover:bg-[#e2ecfa] transition-colors shrink-0">
+              Open Live Tracker →
+            </span>
           </div>
           <div className="mt-1.5 heading text-lg text-fg">
-            {(nextMatch.opponent || '').trim() ? `vs ${nextMatch.opponent}` : 'Opponent TBD'}
+            {(nextMatch.opponent || '').trim() ? (
+              <>
+                vs {nextMatch.opponent}
+                {nextOppCode && <span className="ml-1.5 text-xs font-mono font-normal text-faint">{nextOppCode}</span>}
+              </>
+            ) : 'Opponent TBD'}
           </div>
           <div className="text-xs font-medium text-muted mt-1 tnum">
             {[nextMatch.date, nextMatch.time, nextMatch.court].filter(Boolean).join(' · ')}
@@ -165,17 +182,25 @@ export function HubSummary({
               <span>Also working {nextWork.time}{nextWork.court ? ` (${nextWork.court})` : ''}</span>
             </div>
           )}
+          <div className="text-xs font-semibold text-fg mt-2">
+            Tap to open Live Tracker (pool, schedule, work &amp; brackets)
+          </div>
         </button>
       ) : (
         <button onClick={() => onOpenView('tracker')} className="w-full text-left group active:opacity-80">
           <div className="flex items-center justify-between gap-2">
             <span className="eyebrow !text-accent-hi">🏐 Tournament Status</span>
-            <span className="text-xs font-medium text-accent-hi group-hover:underline">Live Tracker →</span>
+            <span className="text-xs font-bold text-accent-hi bg-[#edf3fc] border border-accent/30 rounded-lg px-2.5 py-1 group-hover:bg-[#e2ecfa] transition-colors shrink-0">
+              Open Live Tracker →
+            </span>
           </div>
           <div className="mt-1.5 text-sm font-semibold text-fg">
             {scoredMatches.length > 0
               ? `Overall record: ${totalW}W–${totalL}L`
               : `${data.poolName || data.division} · Schedule loaded`}
+          </div>
+          <div className="text-xs font-semibold text-muted mt-1">
+            Tap to open Live Tracker (pool, schedule, work &amp; brackets)
           </div>
         </button>
       )}
