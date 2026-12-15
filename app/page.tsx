@@ -81,6 +81,7 @@ function HomeContent() {
   const [copied, setCopied] = useState(false);
   const [ready, setReady] = useState(false);
   const [view, setView] = useState<View>(() => parseViewParam(searchParams.get('view')));
+  const [peekSource, setPeekSource] = useState<View | null>(null);
   const [divisionData, setDivisionData] = useState<DivisionData | null>(null);
   const [divisionLoading, setDivisionLoading] = useState(false);
   const [courtSched, setCourtSched] = useState<CourtSchedule | null>(null);
@@ -375,6 +376,8 @@ function HomeContent() {
   }
 
   function handleSelectDivisionTeam(code: string) {
+    const sourceView: View | null = view === 'pools' || view === 'seeds' ? view : null;
+    setPeekSource(sourceView);
     setSelectedTeam(code);
     setData(null);
     projInit.current = false;
@@ -384,7 +387,18 @@ function HomeContent() {
     window.scrollTo(0, 0);
   }
 
+  function restoreDefaultTeamIfPeeking() {
+    setPeekSource(null);
+    if (defaultTeam && !sameTeam(selectedTeam, defaultTeam)) {
+      setSelectedTeam(defaultTeam);
+      setData(null);
+      projInit.current = false;
+      courtInit.current = false;
+    }
+  }
+
   function returnToMyTeam() {
+    setPeekSource(null);
     if (!defaultTeam) return;
     setSelectedTeam(defaultTeam);
     setData(null);
@@ -395,6 +409,7 @@ function HomeContent() {
 
   function makeSelectedTeamDefault() {
     if (!config || !selectedTeam) return;
+    setPeekSource(null);
     setDefaultTeam(selectedTeam);
     localStorage.setItem('tracker_defaultTeam', selectedTeam);
     const teamName = data?.team || teams.find(t => sameTeam(t.teamCode, selectedTeam))?.teamName || '';
@@ -432,6 +447,7 @@ function HomeContent() {
   }
 
   function openView(v: View) {
+    if (v !== 'tracker') restoreDefaultTeamIfPeeking();
     setView(v);
     syncBrowserUrl({ view: v }, true);
     window.scrollTo(0, 0);
@@ -442,6 +458,15 @@ function HomeContent() {
   }
 
   function backToHub() {
+    if (view === 'tracker' && peekSource) {
+      const dest = peekSource;
+      restoreDefaultTeamIfPeeking();
+      setView(dest);
+      syncBrowserUrl({ view: dest }, false);
+      window.scrollTo(0, 0);
+      return;
+    }
+    restoreDefaultTeamIfPeeking();
     setView('hub');
     syncBrowserUrl({ view: 'hub' }, false);
     window.scrollTo(0, 0);
@@ -451,11 +476,24 @@ function HomeContent() {
     const onPop = () => {
       const s = window.history.state as { trackerView?: View } | null;
       const fromUrl = parseViewParam(new URLSearchParams(window.location.search).get('view'));
-      setView(s?.trackerView ?? fromUrl);
+      const nextView = s?.trackerView ?? fromUrl;
+      if (nextView !== 'tracker') {
+        setPeekSource(null);
+        setSelectedTeam(prev => {
+          if (defaultTeam && !sameTeam(prev, defaultTeam)) {
+            setData(null);
+            projInit.current = false;
+            courtInit.current = false;
+            return defaultTeam;
+          }
+          return prev;
+        });
+      }
+      setView(nextView);
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, []);
+  }, [defaultTeam]);
 
   function switchTournament(t: SavedTournament) {
     // Bump addedAt so the most recently used tournaments naturally rise to the top
@@ -757,10 +795,10 @@ function HomeContent() {
         )}
       </div>
 
-      {/* Scrollable Event Context + Division Team Switcher */}
-      <div className="bg-panel/75 border-b border-line px-4 py-3">
-        <div className="max-w-2xl mx-auto space-y-2.5">
-          {data && (
+      {/* Scrollable Event Context */}
+      {data && (
+        <div className="bg-panel/75 border-b border-line px-4 py-3">
+          <div className="max-w-2xl mx-auto">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="heading text-fg text-sm">{data.event}</div>
@@ -772,30 +810,9 @@ function HomeContent() {
                 {seasonLabel(data.dates)}
               </span>
             </div>
-          )}
-
-          {teams.length > 0 && (
-            <div className="relative">
-              <select
-                value={selectedTeam}
-                onChange={e => handleTeamChange(e.target.value)}
-                className="input pr-8 appearance-none"
-              >
-                {Object.entries(poolGroups).map(([pool, poolTeams]) => (
-                  <optgroup key={pool} label={pool}>
-                    {poolTeams.map(t => (
-                      <option key={t.teamCode} value={t.teamCode}>
-                        {sameTeam(t.teamCode, defaultTeam) ? '★ ' : ''}{t.teamName}{t.displayCode ? ` (${t.displayCode})` : ''}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-              <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted text-xs">▼</div>
-            </div>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="max-w-2xl mx-auto px-4 py-6 space-y-6">
         {error && (
@@ -871,12 +888,32 @@ function HomeContent() {
         })()}
 
         {view !== 'hub' && (
-          <button
-            onClick={backToHub}
-            className="btn-ghost !py-2 !px-3.5 !text-sm"
-          >
-            <span className="text-base leading-none">←</span> Home
-          </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              onClick={backToHub}
+              className="btn-ghost !py-2 !px-3.5 !text-sm"
+            >
+              <span className="text-base leading-none">←</span>{' '}
+              {view === 'tracker' && peekSource === 'pools'
+                ? 'Back to Division Pool Play'
+                : view === 'tracker' && peekSource === 'seeds'
+                  ? 'Back to Starting Seeds'
+                  : 'Home'}
+            </button>
+            {view === 'tracker' && peekSource && (
+              <button
+                onClick={() => {
+                  restoreDefaultTeamIfPeeking();
+                  setView('hub');
+                  syncBrowserUrl({ view: 'hub' }, false);
+                  window.scrollTo(0, 0);
+                }}
+                className="text-xs font-medium text-muted hover:text-fg px-2 py-1.5"
+              >
+                Home ({defaultTeamName})
+              </button>
+            )}
+          </div>
         )}
 
         {view !== 'hub' && loading && !data && (
@@ -887,6 +924,35 @@ function HomeContent() {
 
         {view === 'tracker' && data && (
           <>
+            {teams.length > 1 && (
+              <div className="panel px-4 py-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="tracker-team-switcher" className="eyebrow !text-accent-hi">
+                    👥 Switch Team View
+                  </label>
+                  <span className="text-[11px] text-faint">★ = your default team</span>
+                </div>
+                <div className="relative">
+                  <select
+                    id="tracker-team-switcher"
+                    value={selectedTeam}
+                    onChange={e => handleTeamChange(e.target.value)}
+                    className="input pr-8 appearance-none"
+                  >
+                    {Object.entries(poolGroups).map(([pool, poolTeams]) => (
+                      <optgroup key={pool} label={pool}>
+                        {poolTeams.map(t => (
+                          <option key={t.teamCode} value={t.teamCode}>
+                            {sameTeam(t.teamCode, defaultTeam) ? '★ ' : ''}{t.teamName}{t.displayCode ? ` (${t.displayCode})` : ''}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                  <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted text-xs">▼</div>
+                </div>
+              </div>
+            )}
             <ScheduleActions data={data} shareUrl={getShareUrl()} />
             <PoolDaysSection data={data} part="primary" onScenario={setScenarioPool} />
             <BracketSection

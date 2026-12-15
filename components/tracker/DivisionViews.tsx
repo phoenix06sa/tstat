@@ -158,7 +158,7 @@ export function DivisionPoolsView({
       <SectionHeader
         emoji="🏟️"
         title="Division Pool Play"
-        subtitle="Tap any team to peek at their tracker (your default team stays saved)"
+        subtitle="Tap any team to inspect their tracker — returns to your default team when you go back"
         divider={false}
       />
       {divisionData.poolPlayComplete && (
@@ -262,7 +262,7 @@ export function SeedsView({
       <SectionHeader
         emoji="🔢"
         title="Starting Seeds"
-        subtitle="Pre-tournament overall ranking · tap any team to peek (your default team stays saved)"
+        subtitle="Pre-tournament overall ranking · tap any team to inspect (returns to your team when you go back)"
         divider={false}
       />
       {divisionData.seeds.length > 16 && (
