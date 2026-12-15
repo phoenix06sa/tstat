@@ -927,8 +927,9 @@ interface ParsedBracketView {
         team1: string; team2: string; team1code: string; team2code: string;
         resolvedTeam1: string; resolvedTeam2: string;
         hasUs: boolean; hasScores: boolean; team1Won: boolean; team2Won: boolean;
-        weWon: boolean | null; sets: { us: number | null; them: number | null }[];
+        weWon: boolean | null; sets: { us: number | null; them: number | null; s1?: number | null; s2?: number | null }[];
         depth: number; isWinnersSide: boolean;
+        topSourceId?: number | null; bottomSourceId?: number | null; workTeam?: string;
       }[];
     }[];
     placementMatches: {
@@ -936,8 +937,9 @@ interface ParsedBracketView {
       team1: string; team2: string; team1code: string; team2code: string;
       resolvedTeam1: string; resolvedTeam2: string;
       hasUs: boolean; hasScores: boolean; team1Won: boolean; team2Won: boolean;
-      weWon: boolean | null; sets: { us: number | null; them: number | null }[];
+      weWon: boolean | null; sets: { us: number | null; them: number | null; s1?: number | null; s2?: number | null }[];
       depth: number; isWinnersSide: boolean;
+      topSourceId?: number | null; bottomSourceId?: number | null; workTeam?: string;
     }[];
     totalMatches: number;
     startTime: string;
@@ -1054,7 +1056,15 @@ function parseOttoBracket(
     const sets = rawSets.map(([a, b]) => ({
       us: isUs2 ? b : a,
       them: isUs2 ? a : b,
+      s1: a,
+      s2: b,
     }));
+
+    const r1 = parseRef(src1 || team1);
+    const r2 = parseRef(src2 || team2);
+    const topSourceId = r1 && r1.kind === 'winner' && byNum.has(r1.matchNum) ? r1.matchNum : null;
+    const bottomSourceId = r2 && r2.kind === 'winner' && byNum.has(r2.matchNum) ? r2.matchNum : null;
+    const workTeam = m.ref_name || m.source?.ref?.name || '';
 
     const isPlacement = isPlacementMatch(m.match_number);
     const depth = isPlacement ? 0 : getDepth(m.match_number);
@@ -1084,6 +1094,9 @@ function parseOttoBracket(
       sets,
       depth,
       isWinnersSide: !isPlacement,
+      topSourceId,
+      bottomSourceId,
+      workTeam,
     };
   });
 
@@ -1730,7 +1743,10 @@ export function buildOttoTournamentData(
       const sets = rawSets.map(([a, b]) => ({
         us: isUs2 ? b : a,
         them: isUs2 ? a : b,
+        s1: a,
+        s2: b,
       }));
+      const workTeam = teamNameById(m.ref_team_id, m.source?.ref?.name);
       return {
         matchId: m.match_number || idx + 1,
         matchName: `Match ${m.match_number || idx + 1}`,
@@ -1750,6 +1766,7 @@ export function buildOttoTournamentData(
         sets,
         depth: 0,
         isWinnersSide: true,
+        workTeam: workTeam === 'TBD' ? '' : workTeam,
       };
     });
 

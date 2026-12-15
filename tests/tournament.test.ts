@@ -21,6 +21,7 @@ import { buildActiveBracket, buildAllBracketViews } from '@/lib/tournament/activ
 import { buildFinalStandings } from '@/lib/tournament/final-standings';
 import { computePoolScenarios } from '@/lib/tournament/scenarios';
 import { buildScheduleIcs, formatScheduleForChat } from '@/lib/tournament/schedule-export';
+import { CARD_H, computeBracketTreeLayout } from '@/lib/tournament/bracket-tree-layout';
 import type { BracketEntry, DayPlays } from '@/lib/tournament/types';
 
 const fixturesDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
@@ -557,4 +558,58 @@ test('OTTO Event mixed Sunday pools + brackets: 2026 FAST Warm Up 15 Open (AJV 1
   assert.equal(champCard.relation, 'direct');
   assert.match(champCard.detail, /1st in Round 2 Gold B Pool/i);
   assert.equal(divisionCards.find(c => c.bracketName === 'Gold B Pool')!.confirmed, false);
+});
+
+test('AES-style bracket tree layout: zero overlaps and exact connectors for Otto 6-team bye, 3-team bye, and AES 4-team brackets', () => {
+  const assertNoColumnOverlap = (nodes: ReturnType<typeof computeBracketTreeLayout>['nodes']) => {
+    const byCol = new Map<number, typeof nodes>();
+    for (const n of nodes) {
+      if (!byCol.has(n.col)) byCol.set(n.col, []);
+      byCol.get(n.col)!.push(n);
+    }
+    for (const colNodes of byCol.values()) {
+      colNodes.sort((a, b) => a.y - b.y);
+      for (let i = 1; i < colNodes.length; i++) {
+        assert.ok(
+          colNodes[i].y >= colNodes[i - 1].y + CARD_H,
+          `overlap detected in col ${colNodes[i].col}: ${colNodes[i - 1].y} vs ${colNodes[i].y}`,
+        );
+      }
+    }
+  };
+
+  // 1) OTTO Event 6-team Gold bracket with 2 first-round byes (2026 FAST Warm Up 12 Club)
+  const b12 = loadFixture('otto-fast-warmup-12c');
+  const d12 = buildOttoTournamentData(b12, '392953')!;
+  const gold12 = d12.activeBrackets['Gold Bracket'];
+  assert.ok(gold12, 'Gold Bracket view should exist');
+  const layout12 = computeBracketTreeLayout(gold12.winnersRounds);
+  assert.equal(layout12.columnHeaders.length, 3, '6-team bracket has Quarterfinals -> Semifinals -> Final');
+  assert.equal(layout12.nodes.length, 5, '6-team single-elim winners side has 5 matches');
+  assert.equal(layout12.connectors.length, 4, '2 QF->SF + 2 SF->Final connectors');
+  assert.ok(gold12.winnersRounds[0].matches[0].workTeam, 'workTeam should be populated for Otto bracket matches');
+  assertNoColumnOverlap(layout12.nodes);
+
+  // 2) OTTO Event 3-team Championship bracket with 1 bye (2026 FAST Warm Up 15 Open)
+  const b15 = loadFixture('otto-fast-warmup-15o');
+  const d15 = buildOttoTournamentData(b15, 'G15AJVBA1LS')!;
+  const champ15 = d15.activeBrackets['Gold Championship Bracket'];
+  assert.ok(champ15);
+  const layout15 = computeBracketTreeLayout(champ15.winnersRounds);
+  assert.equal(layout15.columnHeaders.length, 2, '3-team bracket has Semifinals -> Final');
+  assert.equal(layout15.nodes.length, 2);
+  assert.equal(layout15.connectors.length, 1, '1 SF->Final connector (top seed has a bye)');
+  assertNoColumnOverlap(layout15.nodes);
+
+  // 3) AES 4-team bracket (South Texas Power League #1 Red 1)
+  const res = runPipeline('stpl1-16g');
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const aesRed1: any = res.activeBrackets['Red 1'];
+  assert.ok(aesRed1, 'AES Red 1 bracket view should exist');
+  const layoutAes = computeBracketTreeLayout(aesRed1.winnersRounds);
+  assert.equal(layoutAes.columnHeaders.length, 2, '4-team bracket has Semifinals -> Final');
+  assert.equal(layoutAes.nodes.length, 3);
+  assert.equal(layoutAes.connectors.length, 2);
+  assert.ok(aesRed1.winnersRounds[0].matches[0].workTeam, 'workTeam should be populated for AES bracket matches');
+  assertNoColumnOverlap(layoutAes.nodes);
 });

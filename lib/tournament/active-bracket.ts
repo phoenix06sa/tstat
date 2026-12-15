@@ -92,6 +92,7 @@ function buildBracketViewFromPlay(bracketPlay: any, teamCode: string, bracketFin
       isWinnersSide: !t1name.includes('Loser') && !t2name.includes('Loser'),
       topSourceId: node.TopSource?.Match?.MatchId || null,
       bottomSourceId: node.BottomSource?.Match?.MatchId || null,
+      workTeam: m.WorkTeam?.Name || m.WorkTeamText || '',
     };
     collectMatches(node.TopSource, depth + 1);
     collectMatches(node.BottomSource, depth + 1);

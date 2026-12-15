@@ -15,6 +15,7 @@ import { sameTeam, timeAgo } from '@/components/tracker/types';
 import { ScenarioModal } from '@/components/tracker/ScenarioModal';
 import { PoolDaysSection } from '@/components/tracker/PoolDaysSection';
 import { BracketSection } from '@/components/tracker/BracketSection';
+import { BracketsView } from '@/components/tracker/BracketsView';
 import { HubSummary, ScheduleActions } from '@/components/tracker/HubSummary';
 import { EventNotesCard } from '@/components/tracker/EventNotesCard';
 import {
@@ -25,7 +26,7 @@ import {
   WorkView,
 } from '@/components/tracker/DivisionViews';
 
-const VALID_VIEWS = new Set<View>(['hub', 'tracker', 'work', 'standings', 'pools', 'seeds', 'courts']);
+const VALID_VIEWS = new Set<View>(['hub', 'tracker', 'brackets', 'work', 'standings', 'pools', 'seeds', 'courts']);
 
 function parseViewParam(v: string | null): View {
   return v && VALID_VIEWS.has(v as View) ? (v as View) : 'hub';
@@ -802,6 +803,7 @@ function HomeContent() {
         )}
 
         {view === 'hub' && (() => {
+          const bracketCount = (data?.bracketCards || []).filter(c => c.finishRange).length;
           const tiles: {
             target: View | null;
             emoji: string;
@@ -809,11 +811,25 @@ function HomeContent() {
             desc: string;
             badge?: string;
             beta?: boolean;
+            span?: boolean;
           }[] = [
+            {
+              target: 'brackets',
+              emoji: '🏆',
+              title: 'Brackets',
+              desc: 'AES-style bracket trees & matchups',
+              badge: bracketCount > 0 ? `${bracketCount} ${bracketCount === 1 ? 'bracket' : 'brackets'}` : undefined,
+            },
             { target: 'pools', emoji: '🏟️', title: 'Division Pool Play', desc: 'Everyone’s pools & standings' },
             { target: 'courts', emoji: '📍', title: 'Court Play', desc: 'Find teams by floor', beta: true },
             { target: 'seeds', emoji: '🔢', title: 'Starting Seeds', desc: 'Pre-tournament overall ranking' },
-            { target: 'standings', emoji: '🏆', title: 'Final Standings', desc: data?.eventComplete ? 'Final results are in' : 'Posts at end of tournament' },
+            {
+              target: 'standings',
+              emoji: '🥇',
+              title: 'Final Standings',
+              desc: data?.eventComplete ? 'Final results are in' : 'Posts at end of tournament',
+              span: true,
+            },
           ];
           return (
             <div className="space-y-4">
@@ -824,25 +840,28 @@ function HomeContent() {
                     key={t.title}
                     onClick={() => t.target && openView(t.target)}
                     disabled={!t.target}
-                    className={`text-left panel p-4 min-h-32 flex flex-col ${
+                    className={`text-left panel p-4 ${t.span ? 'col-span-2 flex items-center gap-3.5' : 'min-h-32 flex flex-col'} ${
                       t.target ? 'panel-hover' : 'opacity-50 cursor-default'
                     }`}
                   >
-                    <div className="monogram w-10 h-10 text-xl mb-2.5">
+                    <div className={`monogram w-10 h-10 text-xl shrink-0 ${t.span ? '' : 'mb-2.5'}`}>
                       {t.emoji}
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <div className="heading text-sm text-fg">{t.title}</div>
-                      {t.beta && (
-                        <span className="text-[10px] font-bold uppercase tracking-wide text-amber-800 bg-amber-50 border border-amber-200 rounded px-1 py-0.5 leading-none">Beta</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <div className="heading text-sm text-fg">{t.title}</div>
+                        {t.beta && (
+                          <span className="text-[10px] font-bold uppercase tracking-wide text-amber-800 bg-amber-50 border border-amber-200 rounded px-1 py-0.5 leading-none">Beta</span>
+                        )}
+                      </div>
+                      <div className="text-muted text-xs mt-1 leading-snug">{t.desc}</div>
+                      {t.badge && (
+                        <div className="mt-2 self-start inline-block text-[11px] font-semibold text-accent-hi bg-[#edf3fc] border border-accent/25 rounded-md px-1.5 py-0.5">
+                          {t.badge}
+                        </div>
                       )}
                     </div>
-                    <div className="text-muted text-xs mt-1 flex-1 leading-snug">{t.desc}</div>
-                    {t.badge && (
-                      <div className="mt-2 self-start inline-block text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-1.5 py-0.5">
-                        {t.badge}
-                      </div>
-                    )}
+                    {t.span && <span className="text-muted text-sm shrink-0">→</span>}
                   </button>
                 ))}
               </div>
@@ -887,6 +906,7 @@ function HomeContent() {
           </>
         )}
 
+        {view === 'brackets' && data && <BracketsView data={data} />}
         {view === 'work' && data && <WorkView data={data} />}
         {view === 'standings' && data && <StandingsView data={data} />}
         {view === 'pools' && (

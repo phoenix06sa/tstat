@@ -1,6 +1,8 @@
 export interface SetScore {
   us: number | null;
   them: number | null;
+  s1?: number | null;
+  s2?: number | null;
 }
 
 export interface PoolMatch {
@@ -126,6 +128,9 @@ export interface ActiveBracketMatch {
   sets: SetScore[];
   depth: number;
   isWinnersSide: boolean;
+  topSourceId?: number | null;
+  bottomSourceId?: number | null;
+  workTeam?: string;
 }
 
 export interface ActiveBracketRound {
@@ -227,7 +232,7 @@ export interface SavedTournament {
   addedAt: number;
 }
 
-export type View = 'hub' | 'tracker' | 'work' | 'standings' | 'pools' | 'seeds' | 'courts';
+export type View = 'hub' | 'tracker' | 'brackets' | 'work' | 'standings' | 'pools' | 'seeds' | 'courts';
 
 export interface DivisionPoolStanding {
   teamName: string;

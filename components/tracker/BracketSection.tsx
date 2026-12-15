@@ -1,7 +1,8 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type {
+  ActiveBracket,
   ActiveBracketMatch,
   BracketCard,
   BracketRound,
@@ -11,6 +12,7 @@ import type {
 } from './types';
 import { clubTeamCode, sameTeam } from './types';
 import { SectionHeader } from './SectionHeader';
+import { BracketTree } from './BracketTree';
 import { computePoolScenarios } from '@/lib/tournament/scenarios';
 
 function renderMatch(m: ActiveBracketMatch, key: number, teamCode: string) {
@@ -62,6 +64,40 @@ function renderMatch(m: ActiveBracketMatch, key: number, teamCode: string) {
       {!m.hasScores && m.hasUs && (
         <div className="mt-1 text-xs font-medium text-accent-hi">↑ Our match</div>
       )}
+      {m.workTeam && (
+        <div className="mt-1.5 pt-1.5 border-t border-line/70 text-[11px] text-muted">
+          Work: {m.workTeam}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function BracketMatchList({ view, teamCode }: { view: ActiveBracket; teamCode: string }) {
+  return (
+    <div className="border-t border-line">
+      {view.winnersRounds.map((round, ri) => (
+        <div key={ri} className="border-b border-line last:border-0">
+          <div className="px-4 py-2 bg-ink">
+            <span className={`eyebrow ${ri === view.winnersRounds.length - 1 ? '!text-amber-700' : '!text-emerald-700'}`}>
+              {ri === view.winnersRounds.length - 1 ? '🏆 ' : ''}{round.label}
+            </span>
+          </div>
+          <div className="px-4 py-2.5 space-y-2">
+            {round.matches.map((m, mi) => renderMatch(m, mi, teamCode))}
+          </div>
+        </div>
+      ))}
+      {view.placementMatches.length > 0 && (
+        <div>
+          <div className="px-4 py-2 bg-ink">
+            <span className="eyebrow">Placement Matches</span>
+          </div>
+          <div className="px-4 py-2.5 space-y-2">
+            {view.placementMatches.map((m, mi) => renderMatch(m, mi, teamCode))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -75,6 +111,7 @@ export function BracketSection({
   expandedRanks: Set<number>;
   onToggleRank: (rank: number) => void;
 }) {
+  const [bracketDisplay, setBracketDisplay] = useState<'tree' | 'list'>('tree');
   const renderBranches = (node: ProjectionNode, depth: number): ReactNode => (
     <div className={depth > 0 ? 'ml-2.5 pl-2.5 border-l border-line space-y-1 mt-1' : 'space-y-1'}>
       {node.branches.map((b, i) => {
@@ -235,40 +272,27 @@ export function BracketSection({
 
       {/* Challenge Rounds + Bracket Play */}
       {data.bracketCards.length > 0 && (() => {
+        const anyViewFor = (bracketName: string) => {
+          const ourActive = data.activeBracket?.bracketName === bracketName ? data.activeBracket : null;
+          return ourActive || data.activeBrackets?.[bracketName] || null;
+        };
         const viewFor = (bracketName: string) => {
           const ourActive = data.activeBracket?.bracketName === bracketName ? data.activeBracket : null;
           const otherView = !ourActive ? (data.activeBrackets?.[bracketName] || null) : null;
           return ourActive || (otherView?.populated ? otherView : null);
         };
         const renderBody = (bracketName: string, rounds: BracketRound[], highlightUs: boolean) => {
-          const view = viewFor(bracketName);
-          if (view) {
+          const fullView = anyViewFor(bracketName);
+          if (bracketDisplay === 'tree' && fullView && (fullView.winnersRounds.length > 0 || fullView.placementMatches.length > 0)) {
             return (
               <div className="border-t border-line">
-                {view.winnersRounds.map((round, ri) => (
-                  <div key={ri} className="border-b border-line last:border-0">
-                    <div className="px-4 py-2 bg-ink">
-                      <span className={`eyebrow ${ri === view.winnersRounds.length - 1 ? '!text-amber-700' : '!text-emerald-700'}`}>
-                        {ri === view.winnersRounds.length - 1 ? '🏆 ' : ''}{round.label}
-                      </span>
-                    </div>
-                    <div className="px-4 py-2.5 space-y-2">
-                      {round.matches.map((m, mi) => renderMatch(m, mi, data.teamCode))}
-                    </div>
-                  </div>
-                ))}
-                {view.placementMatches.length > 0 && (
-                  <div>
-                    <div className="px-4 py-2 bg-ink">
-                      <span className="eyebrow">Placement Matches</span>
-                    </div>
-                    <div className="px-4 py-2.5 space-y-2">
-                      {view.placementMatches.map((m, mi) => renderMatch(m, mi, data.teamCode))}
-                    </div>
-                  </div>
-                )}
+                <BracketTree bracket={fullView} teamCode={data.teamCode} />
               </div>
             );
+          }
+          const view = viewFor(bracketName);
+          if (view) {
+            return <BracketMatchList view={view} teamCode={data.teamCode} />;
           }
           if (rounds.length > 0) {
             return (
@@ -387,6 +411,29 @@ export function BracketSection({
                   }
                   divider
                 />
+                <div className="flex items-center justify-between gap-2 px-0.5">
+                  <span className="text-xs text-muted">Layout</span>
+                  <div className="inline-flex bg-panel border border-line rounded-lg p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setBracketDisplay('tree')}
+                      className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
+                        bracketDisplay === 'tree' ? 'bg-accent text-white' : 'text-muted hover:text-fg'
+                      }`}
+                    >
+                      AES Tree
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBracketDisplay('list')}
+                      className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
+                        bracketDisplay === 'list' ? 'bg-accent text-white' : 'text-muted hover:text-fg'
+                      }`}
+                    >
+                      List
+                    </button>
+                  </div>
+                </div>
                 <div className="space-y-4">
                   {divisionCards.map(renderCard)}
                 </div>
