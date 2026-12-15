@@ -26,6 +26,15 @@ export function BracketsView({ data }: { data: TournamentData }) {
 
   const [selectedId, setSelectedId] = useState(defaultTab);
   const [mode, setMode] = useState<'tree' | 'list'>('tree');
+  const [expandedFeeders, setExpandedFeeders] = useState<Set<string>>(new Set());
+
+  const toggleFeeders = (groupId: string) =>
+    setExpandedFeeders(prev => {
+      const next = new Set(prev);
+      if (next.has(groupId)) next.delete(groupId);
+      else next.add(groupId);
+      return next;
+    });
 
   useEffect(() => {
     if (selectedId !== ALL_TAB_ID && !groups.some(g => g.id === selectedId)) {
@@ -89,28 +98,49 @@ export function BracketsView({ data }: { data: TournamentData }) {
     </div>
   );
 
-  const renderGroup = (g: UnifiedBracketGroup, showGroupHeader: boolean) => (
-    <div key={g.id} className="space-y-3">
-      {showGroupHeader && (
-        <div className="flex items-center gap-2 px-0.5 pt-1">
-          <span className="eyebrow !text-accent-hi">{g.label}</span>
-          {g.finishRange && <span className="text-xs text-muted tnum">{g.finishRange}</span>}
-          <div className="h-px flex-1 bg-line" />
-        </div>
-      )}
-      {g.trees.map(renderBracketCard)}
-      {g.feederPools.length > 0 && (
-        <div className="space-y-3">
-          {g.trees.length > 0 && (
-            <div className="eyebrow px-0.5 pt-1">
-              Feeder Playoff Pools ({g.label})
+  const renderGroup = (g: UnifiedBracketGroup, showGroupHeader: boolean) => {
+    const feedersOpen = expandedFeeders.has(g.id);
+    return (
+      <div key={g.id} className="space-y-3">
+        {showGroupHeader && (
+          <div className="flex items-center gap-2 px-0.5 pt-1">
+            <span className="eyebrow !text-accent-hi">{g.label}</span>
+            {g.finishRange && <span className="text-xs text-muted tnum">{g.finishRange}</span>}
+            <div className="h-px flex-1 bg-line" />
+          </div>
+        )}
+        {g.trees.map(renderBracketCard)}
+        {g.feederPools.length > 0 && (
+          g.trees.length > 0 ? (
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={() => toggleFeeders(g.id)}
+                className="w-full panel panel-hover px-4 py-3 flex items-center justify-between gap-3 text-left"
+              >
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-fg">
+                    {g.label} Qualifying Pools <span className="text-xs font-normal text-muted">(1st advances above)</span>
+                  </div>
+                  <div className="text-xs text-muted truncate mt-0.5">
+                    {g.feederPools.map(p => p.name).join(' · ')}
+                  </div>
+                </div>
+                <span className="text-xs font-semibold text-accent-hi shrink-0">
+                  {feedersOpen ? 'Hide ▲' : 'Show ▼'}
+                </span>
+              </button>
+              {feedersOpen && g.feederPools.map(renderBracketCard)}
             </div>
-          )}
-          {g.feederPools.map(renderBracketCard)}
-        </div>
-      )}
-    </div>
-  );
+          ) : (
+            <div className="space-y-3">
+              {g.feederPools.map(renderBracketCard)}
+            </div>
+          )
+        )}
+      </div>
+    );
+  };
 
   const visibleGroups =
     selectedId === ALL_TAB_ID
