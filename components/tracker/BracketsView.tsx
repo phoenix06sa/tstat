@@ -1,111 +1,39 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import type { ActiveBracket, BracketCard, TournamentData } from './types';
+import type { TournamentData } from './types';
 import { BracketTree } from './BracketTree';
 import { BracketMatchList } from './BracketSection';
 import { SectionHeader } from './SectionHeader';
+import {
+  buildUnifiedBracketGroups,
+  type BracketSectionItem,
+  type UnifiedBracketGroup,
+} from '@/lib/tournament/bracket-groups';
 
-interface BracketOption {
-  name: string;
-  finishRange: string;
-  date: string;
-  time: string;
-  teamCount: number;
-  detail: string;
-  isOurs: boolean;
-  isPredicted: boolean;
-  isChallenge: boolean;
-  view: ActiveBracket;
-}
+const ALL_TAB_ID = '__all__';
 
 export function BracketsView({ data }: { data: TournamentData }) {
-  const options = useMemo<BracketOption[]>(() => {
-    const out: BracketOption[] = [];
-    const seen = new Set<string>();
-    const activeName = data.activeBracket?.bracketName;
+  const groups = useMemo(() => buildUnifiedBracketGroups(data), [data]);
 
-    const addFromCard = (c: BracketCard) => {
-      const view =
-        (activeName === c.bracketName ? data.activeBracket : null) ||
-        data.activeBrackets?.[c.bracketName] ||
-        null;
-      if (!view || seen.has(c.bracketName)) return;
-      seen.add(c.bracketName);
-      const isOurs = c.confirmed || activeName === c.bracketName;
-      out.push({
-        name: c.bracketName,
-        finishRange: c.finishRange,
-        date: c.bracketDate,
-        time: view.startTime || c.time,
-        teamCount: c.teamCount,
-        detail: c.detail,
-        isOurs,
-        isPredicted: !isOurs && c.relation !== 'other',
-        isChallenge: !c.finishRange,
-        view,
-      });
-    };
+  const defaultTab = useMemo(() => {
+    const ours = groups.find(g => g.isOurs && !g.isChallenge);
+    if (ours) return ours.id;
+    const predicted = groups.find(g => g.isPredicted && !g.isChallenge);
+    if (predicted) return predicted.id;
+    return groups[0]?.id || ALL_TAB_ID;
+  }, [groups]);
 
-    // Division playoff brackets first, then any stepping-stone crossover/challenge rounds
-    const divisionCards = (data.bracketCards || []).filter(c => c.finishRange);
-    const challengeCards = (data.bracketCards || []).filter(c => !c.finishRange);
-    for (const c of divisionCards) addFromCard(c);
-    for (const c of challengeCards) addFromCard(c);
-
-    // Fallback: any activeBracket or activeBrackets entry not covered by bracketCards
-    if (data.activeBracket && !seen.has(data.activeBracket.bracketName)) {
-      seen.add(data.activeBracket.bracketName);
-      out.unshift({
-        name: data.activeBracket.bracketName,
-        finishRange: data.activeBracket.finishRange?.note || '',
-        date: '',
-        time: data.activeBracket.startTime || '',
-        teamCount: 0,
-        detail: '',
-        isOurs: true,
-        isPredicted: false,
-        isChallenge: false,
-        view: data.activeBracket,
-      });
-    }
-    for (const [name, view] of Object.entries(data.activeBrackets || {})) {
-      if (!view || seen.has(name)) continue;
-      seen.add(name);
-      out.push({
-        name,
-        finishRange: view.finishRange?.note || '',
-        date: '',
-        time: view.startTime || '',
-        teamCount: 0,
-        detail: '',
-        isOurs: false,
-        isPredicted: false,
-        isChallenge: false,
-        view,
-      });
-    }
-    return out;
-  }, [data]);
-
-  const defaultSelected = useMemo(() => {
-    const ours = options.find(o => o.isOurs);
-    if (ours) return ours.name;
-    const predicted = options.find(o => o.isPredicted && !o.isChallenge);
-    if (predicted) return predicted.name;
-    return options[0]?.name || '';
-  }, [options]);
-
-  const [selectedName, setSelectedName] = useState(defaultSelected);
+  const [selectedId, setSelectedId] = useState(defaultTab);
   const [mode, setMode] = useState<'tree' | 'list'>('tree');
 
   useEffect(() => {
-    if (!options.some(o => o.name === selectedName)) {
-      setSelectedName(defaultSelected);
+    if (selectedId !== ALL_TAB_ID && !groups.some(g => g.id === selectedId)) {
+      setSelectedId(defaultTab);
     }
-  }, [options, selectedName, defaultSelected]);
+  }, [groups, selectedId, defaultTab]);
 
-  if (options.length === 0) {
+  if (groups.length === 0) {
     return (
       <div className="panel p-8 text-center">
         <div className="text-4xl mb-3">🏆</div>
@@ -117,7 +45,78 @@ export function BracketsView({ data }: { data: TournamentData }) {
     );
   }
 
-  const current = options.find(o => o.name === selectedName) || options[0];
+  const renderBracketCard = (item: BracketSectionItem) => (
+    <div key={item.name} className="panel overflow-hidden">
+      <div className="px-4 py-3.5 border-b border-line bg-ink/50">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="heading text-base text-fg">{item.name}</h2>
+            {item.isOurs && (
+              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-1.5 py-0.5">
+                ★ Your bracket
+              </span>
+            )}
+            {item.isPredicted && (
+              <span className="text-[10px] font-bold uppercase tracking-wider text-accent-hi bg-[#edf3fc] border border-accent/25 rounded-md px-1.5 py-0.5">
+                ◆ Predicted path
+              </span>
+            )}
+          </div>
+          {item.finishRange && (
+            <span className="text-xs font-semibold text-emerald-700 tnum">{item.finishRange}</span>
+          )}
+        </div>
+        <div className="text-xs text-muted mt-1 tnum">
+          {[
+            item.teamCount > 0 ? `${item.teamCount} teams` : '',
+            item.date,
+            item.time ? `starts ${item.time}` : '',
+            item.view.courts.length > 0 ? item.view.courts.join(' · ') : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </div>
+        {item.detail && (
+          <div className="text-xs font-medium text-fg mt-1.5">{item.detail}</div>
+        )}
+      </div>
+
+      {mode === 'tree' ? (
+        <BracketTree bracket={item.view} teamCode={data.teamCode} />
+      ) : (
+        <BracketMatchList view={item.view} teamCode={data.teamCode} />
+      )}
+    </div>
+  );
+
+  const renderGroup = (g: UnifiedBracketGroup, showGroupHeader: boolean) => (
+    <div key={g.id} className="space-y-3">
+      {showGroupHeader && (
+        <div className="flex items-center gap-2 px-0.5 pt-1">
+          <span className="eyebrow !text-accent-hi">{g.label}</span>
+          {g.finishRange && <span className="text-xs text-muted tnum">{g.finishRange}</span>}
+          <div className="h-px flex-1 bg-line" />
+        </div>
+      )}
+      {g.trees.map(renderBracketCard)}
+      {g.feederPools.length > 0 && (
+        <div className="space-y-3">
+          {g.trees.length > 0 && (
+            <div className="eyebrow px-0.5 pt-1">
+              Feeder Playoff Pools ({g.label})
+            </div>
+          )}
+          {g.feederPools.map(renderBracketCard)}
+        </div>
+      )}
+    </div>
+  );
+
+  const visibleGroups =
+    selectedId === ALL_TAB_ID
+      ? groups.filter(g => !g.isChallenge)
+      : groups.filter(g => g.id === selectedId);
+  const shownGroups = visibleGroups.length > 0 ? visibleGroups : groups;
 
   return (
     <div className="space-y-4">
@@ -126,7 +125,7 @@ export function BracketsView({ data }: { data: TournamentData }) {
           <SectionHeader
             emoji="🏆"
             title="Brackets"
-            subtitle="Classic AES-style bracket view · tap a bracket below to switch"
+            subtitle="Unified AES-style bracket trees · tap a tier or All to view everything"
             divider={false}
           />
         </div>
@@ -152,75 +151,48 @@ export function BracketsView({ data }: { data: TournamentData }) {
         </div>
       </div>
 
-      {/* Bracket selector pills */}
-      {options.length > 1 && (
+      {/* Unified tier selector pills + All option */}
+      {groups.length > 1 && (
         <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-          {options.map(opt => {
-            const active = opt.name === current.name;
+          <button
+            type="button"
+            onClick={() => setSelectedId(ALL_TAB_ID)}
+            className={`px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap border transition-all shrink-0 ${
+              selectedId === ALL_TAB_ID
+                ? 'bg-accent text-white border-accent shadow-xs'
+                : 'bg-panel text-fg border-line hover:bg-panel-2'
+            }`}
+          >
+            All Brackets
+          </button>
+          {groups.map(g => {
+            const active = selectedId === g.id;
             return (
               <button
-                key={opt.name}
+                key={g.id}
                 type="button"
-                onClick={() => setSelectedName(opt.name)}
+                onClick={() => setSelectedId(g.id)}
                 className={`px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap border transition-all shrink-0 ${
                   active
                     ? 'bg-accent text-white border-accent shadow-xs'
-                    : opt.isOurs
+                    : g.isOurs
                       ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100/70'
-                      : opt.isPredicted
+                      : g.isPredicted
                         ? 'bg-[#edf3fc] text-accent-hi border-accent/30 hover:bg-[#e2ecfa]'
                         : 'bg-panel text-fg border-line hover:bg-panel-2'
                 }`}
               >
-                {opt.isOurs ? '★ ' : opt.isPredicted ? '◆ ' : ''}
-                {opt.name}
+                {g.isOurs ? '★ ' : g.isPredicted ? '◆ ' : ''}
+                {g.label}
               </button>
             );
           })}
         </div>
       )}
 
-      {/* Selected bracket card */}
-      <div className="panel overflow-hidden">
-        <div className="px-4 py-3.5 border-b border-line bg-ink/50">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="heading text-base text-fg">{current.name}</h2>
-              {current.isOurs && (
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-1.5 py-0.5">
-                  ★ Your bracket
-                </span>
-              )}
-              {current.isPredicted && (
-                <span className="text-[10px] font-bold uppercase tracking-wider text-accent-hi bg-[#edf3fc] border border-accent/25 rounded-md px-1.5 py-0.5">
-                  ◆ Predicted path
-                </span>
-              )}
-            </div>
-            {current.finishRange && (
-              <span className="text-xs font-semibold text-emerald-700 tnum">{current.finishRange}</span>
-            )}
-          </div>
-          <div className="text-xs text-muted mt-1 tnum">
-            {[
-              current.teamCount > 0 ? `${current.teamCount} teams` : '',
-              current.date,
-              current.time ? `starts ${current.time}` : '',
-              current.view.courts.length > 0 ? current.view.courts.join(' · ') : '',
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </div>
-          {current.detail && (
-            <div className="text-xs font-medium text-fg mt-1.5">{current.detail}</div>
-          )}
-        </div>
-
-        {mode === 'tree' ? (
-          <BracketTree bracket={current.view} teamCode={data.teamCode} />
-        ) : (
-          <BracketMatchList view={current.view} teamCode={data.teamCode} />
-        )}
+      {/* Render selected unified tier or all division tiers stacked */}
+      <div className="space-y-6">
+        {shownGroups.map(g => renderGroup(g, selectedId === ALL_TAB_ID && shownGroups.length > 1))}
       </div>
     </div>
   );

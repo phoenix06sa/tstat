@@ -3,6 +3,7 @@
 import type { ActiveBracket, ActiveBracketMatch } from './types';
 import { clubTeamCode, sameTeam } from './types';
 import {
+  BYE_H,
   CARD_H,
   CARD_W,
   HEADER_H,
@@ -239,11 +240,41 @@ export function BracketTree({
                     fill="none"
                     stroke={c.highlight ? '#1e5fc2' : '#cbd5e1'}
                     strokeWidth={c.highlight ? 2 : 1.5}
+                    strokeDasharray={c.isBye ? '4 3' : undefined}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
                 ))}
               </svg>
+
+              {/* AES-style Round 1 BYE slots */}
+              {layout.byes.map(b => {
+                const isUs = sameTeam(b.teamCode, teamCode);
+                return (
+                  <div
+                    key={b.id}
+                    style={{
+                      position: 'absolute',
+                      left: b.x,
+                      top: b.y,
+                      width: CARD_W,
+                      height: BYE_H,
+                    }}
+                    className={`rounded-lg border border-dashed px-2.5 flex items-center justify-between gap-2 ${
+                      isUs
+                        ? 'bg-[#edf3fc]/80 border-accent text-accent-hi'
+                        : 'bg-ink/70 border-line-hi text-fg'
+                    }`}
+                  >
+                    <span className={`text-xs truncate ${isUs ? 'font-bold' : 'font-medium'}`}>
+                      {b.label}
+                    </span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted bg-panel border border-line rounded px-1.5 py-0.5 shrink-0">
+                      BYE
+                    </span>
+                  </div>
+                );
+              })}
 
               {/* Positioned AES match boxes */}
               {layout.nodes.map(n => (

@@ -130,6 +130,8 @@ export interface ActiveBracketMatch {
   isWinnersSide: boolean;
   topSourceId?: number | null;
   bottomSourceId?: number | null;
+  source1?: string;
+  source2?: string;
   workTeam?: string;
 }
 
@@ -142,6 +144,7 @@ export interface ActiveBracketRound {
 export interface ActiveBracket {
   bracketName: string;
   completeName: string;
+  shortKey?: string;
   courts: string[];
   winnersRounds: ActiveBracketRound[];
   placementMatches: ActiveBracketMatch[];

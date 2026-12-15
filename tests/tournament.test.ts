@@ -21,7 +21,8 @@ import { buildActiveBracket, buildAllBracketViews } from '@/lib/tournament/activ
 import { buildFinalStandings } from '@/lib/tournament/final-standings';
 import { computePoolScenarios } from '@/lib/tournament/scenarios';
 import { buildScheduleIcs, formatScheduleForChat } from '@/lib/tournament/schedule-export';
-import { CARD_H, computeBracketTreeLayout } from '@/lib/tournament/bracket-tree-layout';
+import { CARD_H, BYE_H, computeBracketTreeLayout } from '@/lib/tournament/bracket-tree-layout';
+import { buildUnifiedBracketGroups } from '@/lib/tournament/bracket-groups';
 import type { BracketEntry, DayPlays } from '@/lib/tournament/types';
 
 const fixturesDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
@@ -586,9 +587,18 @@ test('AES-style bracket tree layout: zero overlaps and exact connectors for Otto
   const layout12 = computeBracketTreeLayout(gold12.winnersRounds);
   assert.equal(layout12.columnHeaders.length, 3, '6-team bracket has Quarterfinals -> Semifinals -> Final');
   assert.equal(layout12.nodes.length, 5, '6-team single-elim winners side has 5 matches');
-  assert.equal(layout12.connectors.length, 4, '2 QF->SF + 2 SF->Final connectors');
+  assert.equal(layout12.byes.length, 2, '6-team bracket draws 2 explicit Round 1 BYE slots');
+  assert.equal(layout12.connectors.length, 6, '2 QF->SF + 2 BYE->SF + 2 SF->Final connectors');
   assert.ok(gold12.winnersRounds[0].matches[0].workTeam, 'workTeam should be populated for Otto bracket matches');
   assertNoColumnOverlap(layout12.nodes);
+  // Check BYE boxes don't overlap matches in Col 0 either
+  const col0Boxes = [
+    ...layout12.nodes.filter(n => n.col === 0).map(n => ({ y: n.y, h: CARD_H })),
+    ...layout12.byes.filter(b => b.col === 0).map(b => ({ y: b.y, h: BYE_H })),
+  ].sort((a, b) => a.y - b.y);
+  for (let i = 1; i < col0Boxes.length; i++) {
+    assert.ok(col0Boxes[i].y >= col0Boxes[i - 1].y + col0Boxes[i - 1].h, 'BYE slot overlaps match in col 0');
+  }
 
   // 2) OTTO Event 3-team Championship bracket with 1 bye (2026 FAST Warm Up 15 Open)
   const b15 = loadFixture('otto-fast-warmup-15o');
@@ -598,10 +608,29 @@ test('AES-style bracket tree layout: zero overlaps and exact connectors for Otto
   const layout15 = computeBracketTreeLayout(champ15.winnersRounds);
   assert.equal(layout15.columnHeaders.length, 2, '3-team bracket has Semifinals -> Final');
   assert.equal(layout15.nodes.length, 2);
-  assert.equal(layout15.connectors.length, 1, '1 SF->Final connector (top seed has a bye)');
+  assert.equal(layout15.byes.length, 1, '3-team bracket draws 1 explicit Round 1 BYE slot');
+  assert.equal(layout15.connectors.length, 2, '1 SF->Final + 1 BYE->Final connector');
   assertNoColumnOverlap(layout15.nodes);
 
-  // 3) AES 4-team bracket (South Texas Power League #1 Red 1)
+  // 3) Unified tier stitching on 15 Open: Gold A + Gold B Pool + Gold C Pool + Gold Championship -> 1 Gold tab; Silver A + B -> 1 Silver tab!
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const groups15 = buildUnifiedBracketGroups(d15 as any);
+  assert.equal(groups15.length, 3, '15 Open should collapse 9 brackets/pools into 3 clean tabs: Gold, Silver, Crossovers');
+  const goldGrp = groups15[0];
+  assert.equal(goldGrp.label, 'Gold');
+  assert.equal(goldGrp.trees.length, 1, 'Gold A + Gold Championship stitched into 1 continuous Gold tree');
+  assert.equal(goldGrp.feederPools.length, 2, 'Gold B Pool and Gold C Pool bundled inside Gold tab');
+  const stitchedLayout = computeBracketTreeLayout(goldGrp.trees[0].view.winnersRounds);
+  assert.equal(stitchedLayout.columnHeaders.length, 3, 'Stitched Gold tree has 3 rounds: Quarterfinals -> Semifinals -> Final');
+  assert.equal(stitchedLayout.nodes.length, 5, 'Gold A (3 winners matches) + Gold Championship (2 matches) = 5 stitched nodes');
+  assertNoColumnOverlap(stitchedLayout.nodes);
+
+  const silverGrp = groups15[1];
+  assert.equal(silverGrp.label, 'Silver');
+  assert.equal(silverGrp.trees.length, 2, 'Silver A and Silver B grouped onto 1 Silver tab');
+  assert.equal(groups15[2].label, 'Crossovers');
+
+  // 4) AES 4-team bracket (South Texas Power League #1 Red 1)
   const res = runPipeline('stpl1-16g');
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const aesRed1: any = res.activeBrackets['Red 1'];
@@ -609,6 +638,7 @@ test('AES-style bracket tree layout: zero overlaps and exact connectors for Otto
   const layoutAes = computeBracketTreeLayout(aesRed1.winnersRounds);
   assert.equal(layoutAes.columnHeaders.length, 2, '4-team bracket has Semifinals -> Final');
   assert.equal(layoutAes.nodes.length, 3);
+  assert.equal(layoutAes.byes.length, 0);
   assert.equal(layoutAes.connectors.length, 2);
   assert.ok(aesRed1.winnersRounds[0].matches[0].workTeam, 'workTeam should be populated for AES bracket matches');
   assertNoColumnOverlap(layoutAes.nodes);

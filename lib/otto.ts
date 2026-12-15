@@ -918,6 +918,7 @@ interface ParsedBracketView {
   activeView: {
     bracketName: string;
     completeName: string;
+    shortKey?: string;
     courts: string[];
     winnersRounds: {
       label: string;
@@ -929,7 +930,7 @@ interface ParsedBracketView {
         hasUs: boolean; hasScores: boolean; team1Won: boolean; team2Won: boolean;
         weWon: boolean | null; sets: { us: number | null; them: number | null; s1?: number | null; s2?: number | null }[];
         depth: number; isWinnersSide: boolean;
-        topSourceId?: number | null; bottomSourceId?: number | null; workTeam?: string;
+        topSourceId?: number | null; bottomSourceId?: number | null; source1?: string; source2?: string; workTeam?: string;
       }[];
     }[];
     placementMatches: {
@@ -939,7 +940,7 @@ interface ParsedBracketView {
       hasUs: boolean; hasScores: boolean; team1Won: boolean; team2Won: boolean;
       weWon: boolean | null; sets: { us: number | null; them: number | null; s1?: number | null; s2?: number | null }[];
       depth: number; isWinnersSide: boolean;
-      topSourceId?: number | null; bottomSourceId?: number | null; workTeam?: string;
+      topSourceId?: number | null; bottomSourceId?: number | null; source1?: string; source2?: string; workTeam?: string;
     }[];
     totalMatches: number;
     startTime: string;
@@ -1096,6 +1097,8 @@ function parseOttoBracket(
       isWinnersSide: !isPlacement,
       topSourceId,
       bottomSourceId,
+      source1: src1,
+      source2: src2,
       workTeam,
     };
   });
@@ -1174,6 +1177,7 @@ function parseOttoBracket(
     activeView: {
       bracketName,
       completeName,
+      shortKey: summary.display_name || '',
       courts: [...courtsSet].sort(naturalCompare),
       winnersRounds,
       placementMatches: placementMatches.map(({ hasUsOrPool: _unused, ...rest }) => rest),
@@ -1789,6 +1793,7 @@ export function buildOttoTournamentData(
       activeBrackets[displayCardName] = {
         bracketName: displayCardName,
         completeName: formatPoolFullName(p.display_name, p.name),
+        shortKey: p.display_name || '',
         courts: [...courtsSet].sort(naturalCompare),
         winnersRounds: [{ label: 'Pool Matches', isChampPath: false, matches: builtMatches }],
         placementMatches: [],

@@ -1,11 +1,13 @@
 // Pure coordinate & connector layout engine for the AES-style left-to-right
 // visual bracket tree. Handles full power-of-2 trees (2, 4, 8, 16) as well as
-// bye brackets (3, 6, 12 teams) with collision-free vertical positioning.
+// bye brackets (3, 6, 12 teams) with explicit Round 1 BYE slots and
+// collision-free vertical positioning.
 
 import type { ActiveBracketMatch, ActiveBracketRound } from '@/components/tracker/types';
 
 export const CARD_W = 232;
 export const CARD_H = 104;
+export const BYE_H = 44;
 export const COL_GAP = 34;
 export const SLOT_GAP = 16;
 export const HEADER_H = 30;
@@ -19,8 +21,21 @@ export interface PositionedMatch {
   centerY: number;
 }
 
+export interface PositionedBye {
+  id: string;
+  label: string;
+  teamCode: string;
+  isUs: boolean;
+  col: number;
+  x: number;
+  y: number;
+  centerY: number;
+  targetMatchId: number;
+  slot: 'top' | 'bottom';
+}
+
 export interface TreeConnector {
-  fromId: number;
+  fromId: number | string;
   toId: number;
   slot: 'top' | 'bottom';
   x1: number;
@@ -29,10 +44,12 @@ export interface TreeConnector {
   x2: number;
   y2: number;
   highlight: boolean;
+  isBye?: boolean;
 }
 
 export interface BracketTreeLayout {
   nodes: PositionedMatch[];
+  byes: PositionedBye[];
   connectors: TreeConnector[];
   width: number;
   height: number;
@@ -41,7 +58,7 @@ export interface BracketTreeLayout {
 
 export function computeBracketTreeLayout(winnersRounds: ActiveBracketRound[]): BracketTreeLayout {
   if (!winnersRounds || winnersRounds.length === 0) {
-    return { nodes: [], connectors: [], width: 0, height: 0, columnHeaders: [] };
+    return { nodes: [], byes: [], connectors: [], width: 0, height: 0, columnHeaders: [] };
   }
 
   const numCols = winnersRounds.length;
@@ -91,6 +108,7 @@ export function computeBracketTreeLayout(winnersRounds: ActiveBracketRound[]): B
   }
 
   const placed = new Map<number, PositionedMatch>();
+  const byes: PositionedBye[] = [];
   const colNextMinY = new Array<number>(numCols).fill(HEADER_H + PAD_Y);
   let nextLeafY = HEADER_H + PAD_Y;
 
@@ -110,22 +128,79 @@ export function computeBracketTreeLayout(winnersRounds: ActiveBracketRound[]): B
     return node;
   };
 
+  const placeBye = (
+    targetMatch: ActiveBracketMatch,
+    targetCol: number,
+    slot: 'top' | 'bottom',
+    desiredY: number,
+  ): PositionedBye => {
+    const byeCol = Math.max(0, targetCol - 1);
+    const y = Math.max(desiredY, colNextMinY[byeCol]);
+    colNextMinY[byeCol] = y + BYE_H + SLOT_GAP;
+    nextLeafY = Math.max(nextLeafY, y + BYE_H + SLOT_GAP);
+    const label = slot === 'top'
+      ? (targetMatch.resolvedTeam1 || targetMatch.team1 || 'BYE')
+      : (targetMatch.resolvedTeam2 || targetMatch.team2 || 'BYE');
+    const teamCode = slot === 'top' ? targetMatch.team1code : targetMatch.team2code;
+    const bye: PositionedBye = {
+      id: `bye-${targetMatch.matchId}-${slot}`,
+      label,
+      teamCode,
+      isUs: Boolean(targetMatch.hasUs && ((slot === 'top' && targetMatch.team1code) || (slot === 'bottom' && targetMatch.team2code))),
+      col: byeCol,
+      x: byeCol * (CARD_W + COL_GAP),
+      y,
+      centerY: y + BYE_H / 2,
+      targetMatchId: targetMatch.matchId,
+      slot,
+    };
+    byes.push(bye);
+    return bye;
+  };
+
   const visit = (id: number, stack = new Set<number>()): PositionedMatch => {
     if (placed.has(id)) return placed.get(id)!;
     if (stack.has(id)) return placeAt(id, nextLeafY);
     stack.add(id);
 
+    const m = matchById.get(id)!;
+    const col = colOf.get(id) ?? 0;
     const src = sourcesOf.get(id) || { top: null, bottom: null };
-    const topNode = src.top ? visit(src.top, stack) : null;
-    const botNode = src.bottom ? visit(src.bottom, stack) : null;
+
+    // Top side: either a real feeder match, or an explicit BYE slot when bottom has a feeder
+    let topCenterY: number | null = null;
+    let botCenterY: number | null = null;
+
+    if (src.top && src.bottom) {
+      const topNode = visit(src.top, stack);
+      const botNode = visit(src.bottom, stack);
+      topCenterY = topNode.centerY;
+      botCenterY = botNode.centerY;
+    } else if (!src.top && src.bottom && col > 0) {
+      // Top seed has a BYE -> draw BYE slot ABOVE the bottom feeder match (matches AES!)
+      const bye = placeBye(m, col, 'top', nextLeafY);
+      const botNode = visit(src.bottom, stack);
+      topCenterY = bye.centerY;
+      botCenterY = botNode.centerY;
+    } else if (src.top && !src.bottom && col > 0) {
+      // Bottom seed has a BYE -> draw top feeder first, then BYE slot BELOW it (matches AES!)
+      const topNode = visit(src.top, stack);
+      const bye = placeBye(m, col, 'bottom', nextLeafY);
+      topCenterY = topNode.centerY;
+      botCenterY = bye.centerY;
+    } else if (src.top) {
+      topCenterY = visit(src.top, stack).centerY;
+    } else if (src.bottom) {
+      botCenterY = visit(src.bottom, stack).centerY;
+    }
 
     let desiredY: number;
-    if (topNode && botNode) {
-      desiredY = (topNode.centerY + botNode.centerY) / 2 - CARD_H / 2;
-    } else if (topNode) {
-      desiredY = topNode.y;
-    } else if (botNode) {
-      desiredY = botNode.y;
+    if (topCenterY !== null && botCenterY !== null) {
+      desiredY = (topCenterY + botCenterY) / 2 - CARD_H / 2;
+    } else if (topCenterY !== null) {
+      desiredY = topCenterY - CARD_H / 2;
+    } else if (botCenterY !== null) {
+      desiredY = botCenterY - CARD_H / 2;
     } else {
       desiredY = nextLeafY;
     }
@@ -170,9 +245,33 @@ export function computeBracketTreeLayout(winnersRounds: ActiveBracketRound[]): B
     addConn(src.bottom, 'bottom');
   }
 
+  // Add connectors from BYE slots into their Round 2 destination matches
+  for (const bye of byes) {
+    const dst = placed.get(bye.targetMatchId);
+    if (!dst) continue;
+    const x1 = bye.x + CARD_W;
+    const y1 = bye.centerY;
+    const x2 = dst.x;
+    const y2 = bye.slot === 'top' ? dst.y + 37 : dst.y + 68;
+    const midX = x2 - COL_GAP / 2;
+    connectors.push({
+      fromId: bye.id,
+      toId: dst.match.matchId,
+      slot: bye.slot,
+      x1,
+      y1,
+      midX,
+      x2,
+      y2,
+      highlight: Boolean(dst.match.hasUs),
+      isBye: true,
+    });
+  }
+
   const width = numCols * CARD_W + Math.max(0, numCols - 1) * COL_GAP;
-  const maxBottom = nodes.reduce((acc, n) => Math.max(acc, n.y + CARD_H), HEADER_H + CARD_H);
-  const height = maxBottom + PAD_Y;
+  const maxMatchBottom = nodes.reduce((acc, n) => Math.max(acc, n.y + CARD_H), HEADER_H + CARD_H);
+  const maxByeBottom = byes.reduce((acc, b) => Math.max(acc, b.y + BYE_H), 0);
+  const height = Math.max(maxMatchBottom, maxByeBottom) + PAD_Y;
 
   const columnHeaders = winnersRounds.map((r, col) => ({
     col,
@@ -181,5 +280,5 @@ export function computeBracketTreeLayout(winnersRounds: ActiveBracketRound[]): B
     isFinal: col === numCols - 1 && r.isChampPath,
   }));
 
-  return { nodes, connectors, width, height, columnHeaders };
+  return { nodes, byes, connectors, width, height, columnHeaders };
 }

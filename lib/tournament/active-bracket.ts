@@ -203,6 +203,7 @@ function buildBracketViewFromPlay(bracketPlay: any, teamCode: string, bracketFin
   return {
     bracketName,
     completeName: bracketPlay.CompleteFullName,
+    shortKey: bracketPlay.CompleteShortName || bracketPlay.ShortName || '',
     courts: (bracketPlay.Courts || []).map((c: { Name: string }) => c.Name),
     winnersRounds,
     placementMatches,
