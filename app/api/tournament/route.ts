@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { aes, generateDateRange, fmtDate, fmtDateLong } from '@/lib/aes';
+import { aes, generateDateRange, fmtDate, fmtDateLong, extractBracketTeams, sameTeam, teamKey } from '@/lib/aes';
 import { isOttoEvent, getOttoTournamentData } from '@/lib/otto';
 import type { DayPlays, BracketEntry } from '@/lib/tournament/types';
 import { buildPoolStandings } from '@/lib/tournament/standings';
@@ -97,12 +97,33 @@ export async function GET(req: Request) {
       }
     }
 
-    if (ourPools.length === 0 || !ourTeamInfo) {
+    // Fallback: teams starting directly in a Round 1 bracket (e.g. Power Bracket)
+    // never appear in a PlayType === 0 pool.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let ourStartBracket: { play: any; day: string } | null = null;
+    if (!ourTeamInfo) {
+      for (const dayData of allDaysPlays) {
+        const brackets = dayData.plays.filter((p: { PlayType: number }) => p.PlayType === 1);
+        for (const bracket of brackets) {
+          const found = extractBracketTeams(bracket).find(t =>
+            sameTeam(teamKey(t), teamCode) || String(t.TeamId) === teamCode,
+          );
+          if (found) {
+            ourTeamInfo = found;
+            ourStartBracket = { play: bracket, day: dayData.date };
+            break;
+          }
+        }
+        if (ourTeamInfo) break;
+      }
+    }
+
+    if (!ourTeamInfo) {
       return NextResponse.json({ error: `Team ${teamCode} not found in this division` }, { status: 404 });
     }
 
-    const ourPool = ourPools[0].pool;
-    const ourPoolDay = ourPools[0].day;
+    const ourPool = ourPools[0]?.pool || null;
+    const ourPoolDay = ourPools[0]?.day || ourStartBracket?.day || '';
 
     const TEAM_ID = String(ourTeamInfo.TeamId);
     const TEAM_NAME = ourTeamInfo.TeamName;
@@ -130,8 +151,8 @@ export async function GET(req: Request) {
 
     // ─── 5. Build all response sections ───
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const rawTeams: any[] = ourPool.Teams || [];
-    const poolStandings = buildPoolStandings(rawTeams, teamCode);
+    const rawTeams: any[] = ourPool?.Teams || [];
+    const poolStandings = rawTeams.length > 0 ? buildPoolStandings(rawTeams, teamCode) : [];
 
     // One standings table per pool we played in (re-pooling tournaments
     // have more than one)
@@ -163,11 +184,11 @@ export async function GET(req: Request) {
     // final brackets are seeded off the last round, and pool identities are
     // matched by full round/group/pool key (CompleteFullName) to avoid
     // collisions between same-numbered pools in different rounds/groups.
-    const seedPoolEntry = ourPools[ourPools.length - 1];
-    const seedPool = seedPoolEntry.pool;
+    const seedPoolEntry = ourPools[ourPools.length - 1] || null;
+    const seedPool = seedPoolEntry?.pool || null;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const seedTeams: any[] = seedPool.Teams || [];
-    const poolKey = normalizePoolKey(seedPool.CompleteFullName || seedPool.FullName || '');
+    const seedTeams: any[] = seedPool?.Teams || [];
+    const poolKey = seedPool ? normalizePoolKey(seedPool.CompleteFullName || seedPool.FullName || '') : '';
 
     // Collect ALL brackets across all days for lookup
     const allBrackets: BracketEntry[] = [];
@@ -219,8 +240,8 @@ export async function GET(req: Request) {
       dates: datesDisplay,
       division: divisionName,
       fetchedAt: new Date().toISOString(),
-      poolName: ourPool.CompleteFullName || ourPool.FullName,
-      poolCourt: ourPool.Courts?.[0]?.Name || '',
+      poolName: ourPool ? (ourPool.CompleteFullName || ourPool.FullName) : (ourStartBracket?.play?.CompleteFullName || ourStartBracket?.play?.FullName || ''),
+      poolCourt: ourPool ? (ourPool.Courts?.[0]?.Name || '') : (ourStartBracket?.play?.Courts?.[0]?.Name || ''),
       poolStandings,
       pools,
       matches,

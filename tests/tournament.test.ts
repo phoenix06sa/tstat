@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { encodeEventId, sameTeam, teamKey, displayCode } from '@/lib/aes';
+import { encodeEventId, sameTeam, teamKey, displayCode, extractBracketTeams } from '@/lib/aes';
 import {
   isOttoEvent,
   stripOttoPrefix,
@@ -642,4 +642,40 @@ test('AES-style bracket tree layout: zero overlaps and exact connectors for Otto
   assert.equal(layoutAes.connectors.length, 2);
   assert.ok(aesRed1.winnersRounds[0].matches[0].workTeam, 'workTeam should be populated for AES bracket matches');
   assertNoColumnOverlap(layoutAes.nodes);
+});
+
+test('AES Power Bracket teams (Winter Smash 2026 15 Girls): all 8 bracket-only teams extracted and tracked', () => {
+  const fx = loadFixture('winter-smash-15g');
+  const plays = fx.allDaysPlays[0].plays;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const poolTeams = plays.filter((p: any) => p.PlayType === 0).flatMap((p: any) => p.Teams || []);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const powerBracket = plays.find((p: any) => p.PlayType === 1 && p.FullName === 'Power Bracket');
+  assert.ok(powerBracket, 'fixture must contain Power Bracket');
+
+  const bracketTeams = extractBracketTeams(powerBracket);
+  assert.equal(poolTeams.length, 9, '3 pools of 3 teams = 9 pool teams');
+  assert.equal(bracketTeams.length, 8, '8 teams start directly in Power Bracket');
+  assert.ok(bracketTeams.some(t => t.TeamCode === 'g15ctxjr1ls' && t.TeamName === 'CTX Juniors 15 Mizuno'));
+  assert.ok(bracketTeams.some(t => t.TeamCode === 'g15roots4ls' && t.TeamName === 'Roots 15-4 Mesquite'));
+
+  // buildActiveBracket finds Power Bracket for CTX Juniors 15 Mizuno even when current/past are empty
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const active: any = buildActiveBracket({
+    current: [],
+    past: [],
+    allDaysPlays: fx.allDaysPlays,
+    teamCode: 'g15ctxjr1ls',
+    bracketFinishRanges: { 'Power Bracket': { best: 1, worst: 8 } },
+  });
+  assert.ok(active, 'buildActiveBracket must locate Power Bracket via fallback scan');
+  assert.equal(active.bracketName, 'Power Bracket');
+  assert.equal(active.populated, true);
+
+  // Full 8-team Power Bracket tree lays out cleanly (QF -> SF -> Final, 7 winners matches + 5 placement matches)
+  const layout = computeBracketTreeLayout(active.winnersRounds);
+  assert.equal(layout.columnHeaders.length, 3);
+  assert.equal(layout.nodes.length, 7);
+  assert.equal(layout.connectors.length, 6);
+  assert.equal(active.placementMatches.length, 5);
 });

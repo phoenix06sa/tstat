@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { aes, generateDateRange, teamKey, displayCode } from '@/lib/aes';
+import { aes, generateDateRange, teamKey, displayCode, extractBracketTeams } from '@/lib/aes';
 import { isOttoEvent, getOttoTeams } from '@/lib/otto';
 
 export const dynamic = 'force-dynamic';
@@ -8,19 +8,21 @@ export const maxDuration = 30;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function tryFetchTeams(event: string, division: string, date: string): Promise<any[] | null> {
   const data = await aes(`/api/event/${event}/division/${division}/plays/${date}`, 300);
-  if (!Array.isArray(data)) return null;
+  if (!Array.isArray(data) || data.length === 0) return null;
 
   const pools = data.filter((p: { PlayType: number }) => p.PlayType === 0)
     .sort((a: { Order: number }, b: { Order: number }) => a.Order - b.Order);
+  const brackets = data.filter((p: { PlayType: number }) => p.PlayType === 1)
+    .sort((a: { Order: number }, b: { Order: number }) => a.Order - b.Order);
 
-  if (pools.length === 0) return null;
-
+  const seen = new Set<string>();
   const teams = [];
   for (const pool of pools) {
     for (const t of (pool.Teams || [])) {
       // Skip unfilled placeholder slots (e.g. TeamId: null, TeamName: null, TeamText: "Seed 20")
       const key = teamKey(t);
-      if (!t?.TeamName || !key) continue;
+      if (!t?.TeamName || !key || seen.has(key.toLowerCase())) continue;
+      seen.add(key.toLowerCase());
       teams.push({
         teamId: String(t.TeamId),
         // Identity, not display: high school events have no TeamCode, so this
@@ -36,7 +38,26 @@ async function tryFetchTeams(event: string, division: string, date: string): Pro
       });
     }
   }
-  return teams;
+
+  // Also include teams starting directly in a bracket (e.g. Round 1 Power Bracket)
+  for (const bracket of brackets) {
+    for (const t of extractBracketTeams(bracket)) {
+      const key = teamKey(t);
+      if (!key || seen.has(key.toLowerCase())) continue;
+      seen.add(key.toLowerCase());
+      teams.push({
+        teamId: String(t.TeamId),
+        teamCode: key,
+        teamName: t.TeamName,
+        displayCode: displayCode(t),
+        club: t.Club?.Name || '',
+        pool: bracket.FullName || 'Bracket',
+        poolOrder: bracket.Order ?? 999,
+      });
+    }
+  }
+
+  return teams.length > 0 ? teams : null;
 }
 
 export async function GET(req: Request) {

@@ -125,6 +125,55 @@ export function ordinal(n: number): string {
   return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`;
 }
 
+// Extract all real teams slotted into a bracket play's tree (PlayType === 1).
+// Needed for divisions where top teams bypass pool play and start directly in
+// a Power Bracket (e.g. Winter Smash 2026 15 Girls: 9 teams in Pools 1-3 +
+// 8 teams starting directly in Power Bracket).
+export interface ExtractedBracketTeam {
+  TeamId: number | string;
+  TeamName: string;
+  TeamCode: string;
+  Club?: { Name?: string } | null;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function extractBracketTeams(play: any): ExtractedBracketTeam[] {
+  const seenTeams = new Set<string>();
+  const seenNodes = new Set<unknown>();
+  const teams: ExtractedBracketTeam[] = [];
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const addTeam = (t: any) => {
+    if (!t) return;
+    const name = t.TeamName || t.Name || '';
+    const key = teamKey(t);
+    if (!name || !key) return;
+    const norm = key.toLowerCase();
+    if (seenTeams.has(norm)) return;
+    seenTeams.add(norm);
+    teams.push({
+      TeamId: t.TeamId ?? t.Id ?? key,
+      TeamName: name,
+      TeamCode: String(t.TeamCode ?? t.Code ?? ''),
+      Club: t.Club || null,
+    });
+  };
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const walk = (node: any) => {
+    if (!node || seenNodes.has(node)) return;
+    seenNodes.add(node);
+    const m = node.Match || {};
+    addTeam(m.FirstTeam);
+    addTeam(m.SecondTeam);
+    walk(node.TopSource);
+    walk(node.BottomSource);
+  };
+
+  for (const r of (play?.Roots || [])) walk(r);
+  return teams;
+}
+
 // Extract all team text references from a bracket play's tree
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function extractAllSources(play: any): Set<string> {

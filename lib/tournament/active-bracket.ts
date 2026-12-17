@@ -8,7 +8,7 @@
 // substituting winners until no more changes, so all rounds fill in as the
 // day progresses.
 
-import { fmtTime, teamKey, sameTeam } from '@/lib/aes';
+import { fmtTime, teamKey, sameTeam, extractBracketTeams } from '@/lib/aes';
 import type { DayPlays, FinishRangeMap } from './types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -231,6 +231,22 @@ export function buildActiveBracket(input: ActiveBracketInput): object | null {
         activeBracketPlayName = past[i].Play.FullName;
         break;
       }
+    }
+  }
+
+  // Fallback: if the team is slotted directly into a bracket (e.g. a Round 1
+  // Power Bracket before schedule/current populates or before play starts),
+  // find that bracket directly in allDaysPlays.
+  if (!activeBracketPlayName && teamCode) {
+    for (let i = allDaysPlays.length - 1; i >= 0; i--) {
+      for (const p of allDaysPlays[i].plays) {
+        if (p.PlayType !== 1) continue;
+        if (extractBracketTeams(p).some(t => sameTeam(teamKey(t), teamCode) || String(t.TeamId) === teamCode)) {
+          activeBracketPlayName = p.FullName;
+          break;
+        }
+      }
+      if (activeBracketPlayName) break;
     }
   }
 
