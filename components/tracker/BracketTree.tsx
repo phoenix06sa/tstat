@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import type { ActiveBracket, ActiveBracketMatch } from './types';
 import { clubTeamCode, sameTeam } from './types';
 import {
@@ -168,8 +169,28 @@ export function BracketTree({
   bracket: ActiveBracket;
   teamCode: string;
 }) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const isPoolGroup =
     bracket.winnersRounds.length === 1 && !bracket.winnersRounds[0].isChampPath;
+
+  const layout = isPoolGroup
+    ? null
+    : computeBracketTreeLayout(bracket.winnersRounds, bracket.placementMatches);
+
+  const centerOnStart = () => {
+    const el = scrollRef.current;
+    if (!el || !layout || !layout.isCenterStart) return;
+    const target = Math.max(0, layout.initialScrollX - Math.max(16, (el.clientWidth - CARD_W) / 2));
+    el.scrollLeft = target;
+  };
+
+  useEffect(() => {
+    if (!layout?.isCenterStart) return;
+    // Center immediately on mount / bracket change so Round 1 starts right in view
+    const raf = requestAnimationFrame(() => centerOnStart());
+    return () => cancelAnimationFrame(raf);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bracket.bracketName, layout?.isCenterStart, layout?.initialScrollX]);
 
   // Sunday playoff pools (like Gold B Pool / Gold C Pool) render cleanly as a
   // responsive grid of AES-style match boxes rather than a bracket tree.
@@ -186,8 +207,7 @@ export function BracketTree({
     );
   }
 
-  const layout = computeBracketTreeLayout(bracket.winnersRounds);
-  if (layout.nodes.length === 0 && bracket.placementMatches.length === 0) {
+  if (!layout || (layout.nodes.length === 0 && layout.remainingPlacementMatches.length === 0)) {
     return (
       <div className="p-5 text-center text-xs text-muted">
         Bracket matchups will appear once published.
@@ -199,13 +219,25 @@ export function BracketTree({
     <div className="p-3.5 space-y-4">
       {layout.nodes.length > 0 && (
         <div>
-          {layout.columnHeaders.length > 1 && (
+          {layout.isCenterStart ? (
+            <div className="text-[11px] text-muted mb-2 flex items-center justify-between gap-2 flex-wrap bg-ink border border-line rounded-lg px-2.5 py-1.5">
+              <span>← Losers advance left</span>
+              <button
+                type="button"
+                onClick={centerOnStart}
+                className="font-semibold text-accent-hi hover:underline"
+              >
+                ● Round 1 (Center)
+              </button>
+              <span>Winners advance right →</span>
+            </div>
+          ) : layout.columnHeaders.length > 1 ? (
             <div className="text-[11px] text-faint mb-2 flex items-center justify-between">
               <span>AES-style bracket tree</span>
               <span className="sm:hidden">← Swipe rounds →</span>
             </div>
-          )}
-          <div className="overflow-x-auto overscroll-x-contain pb-2">
+          ) : null}
+          <div ref={scrollRef} className="overflow-x-auto overscroll-x-contain pb-2">
             <div
               className="relative"
               style={{ width: layout.width, height: layout.height, minWidth: layout.width }}
@@ -218,7 +250,13 @@ export function BracketTree({
                   className="absolute flex items-center"
                 >
                   <span
-                    className={`eyebrow ${h.isFinal ? '!text-amber-700' : '!text-accent-hi'}`}
+                    className={`eyebrow ${
+                      h.isFinal
+                        ? '!text-amber-700'
+                        : h.side === 'left'
+                          ? '!text-muted'
+                          : '!text-accent-hi'
+                    }`}
                   >
                     {h.isFinal ? '🏆 ' : ''}
                     {h.label}
@@ -296,12 +334,12 @@ export function BracketTree({
         </div>
       )}
 
-      {/* Consolation / Placement matches below the winners tree */}
-      {bracket.placementMatches.length > 0 && (
+      {/* Remaining placement matches (e.g. 3rd Place / 7th Place) below the main tree */}
+      {layout.remainingPlacementMatches.length > 0 && (
         <div className="pt-3 border-t border-line space-y-2.5">
           <div className="eyebrow">Placement / Consolation</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {bracket.placementMatches.map(m => (
+            {layout.remainingPlacementMatches.map(m => (
               <AesMatchBox
                 key={m.matchId}
                 match={m}

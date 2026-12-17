@@ -672,10 +672,21 @@ test('AES Power Bracket teams (Winter Smash 2026 15 Girls): all 8 bracket-only t
   assert.equal(active.bracketName, 'Power Bracket');
   assert.equal(active.populated, true);
 
-  // Full 8-team Power Bracket tree lays out cleanly (QF -> SF -> Final, 7 winners matches + 5 placement matches)
-  const layout = computeBracketTreeLayout(active.winnersRounds);
-  assert.equal(layout.columnHeaders.length, 3);
-  assert.equal(layout.nodes.length, 7);
-  assert.equal(layout.connectors.length, 6);
-  assert.equal(active.placementMatches.length, 5);
+  // Full 8-team Power Bracket renders as a center-start compass bracket:
+  //   Col 0: 5th Place (M10) <- Col 1: Consolation (M7, M8) <- Col 2 (CENTER): QF (M1-M4) -> Col 3: SF (M5, M6) -> Col 4: Final (M9)
+  // Remaining placement matches (M11 3rd Place, M12 7th Place) sit underneath.
+  const layout = computeBracketTreeLayout(active.winnersRounds, active.placementMatches);
+  assert.equal(layout.isCenterStart, true, '8-team Power Bracket should activate center-start compass layout');
+  assert.equal(layout.columnHeaders.length, 5, '2 left cols + 1 center col + 2 right cols = 5 columns');
+  assert.equal(layout.nodes.length, 10, '7 winners-side matches + 3 left consolation matches (M7, M8, M10)');
+  assert.equal(layout.connectors.length, 12, '6 right-flowing + 6 left-flowing connectors');
+  assert.equal(layout.remainingPlacementMatches.length, 2, 'only M11 (3rd) and M12 (7th) remain below');
+  assert.ok(layout.initialScrollX > 0, 'initialScrollX should center on Round 1');
+
+  // Verify exact mirror symmetry: Match 7 aligns vertically with Match 5, Match 8 with Match 6, Match 10 with Match 9
+  const byName = (name: string) => layout.nodes.find(n => n.match.matchName === name)!;
+  assert.equal(byName('Match 7').y, byName('Match 5').y);
+  assert.equal(byName('Match 8').y, byName('Match 6').y);
+  assert.equal(byName('Match 10').y, byName('Match 9').y);
+  assert.ok(byName('Match 7').x < byName('Match 1').x && byName('Match 5').x > byName('Match 1').x);
 });

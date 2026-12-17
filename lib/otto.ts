@@ -1063,8 +1063,8 @@ function parseOttoBracket(
 
     const r1 = parseRef(src1 || team1);
     const r2 = parseRef(src2 || team2);
-    const topSourceId = r1 && r1.kind === 'winner' && byNum.has(r1.matchNum) ? r1.matchNum : null;
-    const bottomSourceId = r2 && r2.kind === 'winner' && byNum.has(r2.matchNum) ? r2.matchNum : null;
+    const topSourceId = r1 && byNum.has(r1.matchNum) ? r1.matchNum : null;
+    const bottomSourceId = r2 && byNum.has(r2.matchNum) ? r2.matchNum : null;
     const workTeam = m.ref_name || m.source?.ref?.name || '';
 
     const isPlacement = isPlacementMatch(m.match_number);
