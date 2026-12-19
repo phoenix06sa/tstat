@@ -1091,7 +1091,7 @@ function parseOttoBracket(
       hasScores,
       team1Won,
       team2Won,
-      weWon: hasScores && (isUs1 || isUs2) ? (isUs1 ? team1Won : team2Won) : null,
+      weWon: hasScores && (team1Won || team2Won) && (isUs1 || isUs2) ? (isUs1 ? team1Won : team2Won) : null,
       sets,
       depth,
       isWinnersSide: !isPlacement,
@@ -1273,7 +1273,7 @@ export function buildOttoTournamentData(
     matchName: string; time: string; date: string; court: string;
     opponent: string; opponentCode: string; workTeam: string;
     hasScores: boolean; sets: { us: number | null; them: number | null }[];
-    weWon: boolean | null; isPoolPlay: boolean; timestamp: number;
+    weWon: boolean | null; outcome: 'win' | 'loss' | 'tie' | null; isPoolPlay: boolean; timestamp: number;
   }[] = [];
   const workAssignments: {
     play: string; time: string; date: string; court: string; timestamp: number;
@@ -1313,9 +1313,16 @@ export function buildOttoTournamentData(
           us: iFirst ? a : b,
           them: iFirst ? b : a,
         }));
-        const weWon = hasScores
-          ? (winnerId ? winnerId === TEAM_ID : sets.filter(s => (s.us ?? 0) > (s.them ?? 0)).length > sets.filter(s => (s.them ?? 0) > (s.us ?? 0)).length)
-          : null;
+        const setsUs = sets.filter(s => (s.us ?? 0) > (s.them ?? 0)).length;
+        const setsThem = sets.filter(s => (s.them ?? 0) > (s.us ?? 0)).length;
+        let outcome: 'win' | 'loss' | 'tie' | null = null;
+        if (hasScores) {
+          if (winnerId) outcome = winnerId === TEAM_ID ? 'win' : 'loss';
+          else if (setsUs > setsThem) outcome = 'win';
+          else if (setsThem > setsUs) outcome = 'loss';
+          else if (sets.length > 0) outcome = 'tie';
+        }
+        const weWon = outcome === 'win' ? true : outcome === 'loss' ? false : null;
 
         matches.push({
           matchName: `${pFullName} · M${m.match_number ?? ''}`.replace(/\s*·\s*M$/, ''),
@@ -1328,6 +1335,7 @@ export function buildOttoTournamentData(
           hasScores,
           sets,
           weWon,
+          outcome,
           isPoolPlay: true,
           timestamp: ts,
         });
@@ -1370,9 +1378,18 @@ export function buildOttoTournamentData(
           us: iFirst ? a : b,
           them: iFirst ? b : a,
         }));
-        const weWon = hasScores
-          ? (iFirst ? m.results?.winner === '1' : m.results?.winner === '2')
-          : null;
+        const winnerFlag = m.results?.winner;
+        const setsUs = sets.filter(s => (s.us ?? 0) > (s.them ?? 0)).length;
+        const setsThem = sets.filter(s => (s.them ?? 0) > (s.us ?? 0)).length;
+        let outcome: 'win' | 'loss' | 'tie' | null = null;
+        if (hasScores) {
+          if (winnerFlag === '1' || winnerFlag === '2') {
+            outcome = (iFirst ? winnerFlag === '1' : winnerFlag === '2') ? 'win' : 'loss';
+          } else if (setsUs > setsThem) outcome = 'win';
+          else if (setsThem > setsUs) outcome = 'loss';
+          else if (sets.length > 0) outcome = 'tie';
+        }
+        const weWon = outcome === 'win' ? true : outcome === 'loss' ? false : null;
 
         matches.push({
           matchName: `${bName} · Match ${m.match_number}`,
@@ -1385,6 +1402,7 @@ export function buildOttoTournamentData(
           hasScores,
           sets,
           weWon,
+          outcome,
           isPoolPlay: false,
           timestamp: ts,
         });
@@ -1766,7 +1784,7 @@ export function buildOttoTournamentData(
         hasScores,
         team1Won,
         team2Won,
-        weWon: hasScores && (isUs1 || isUs2) ? (isUs1 ? team1Won : team2Won) : null,
+        weWon: hasScores && (team1Won || team2Won) && (isUs1 || isUs2) ? (isUs1 ? team1Won : team2Won) : null,
         sets,
         depth: 0,
         isWinnersSide: true,

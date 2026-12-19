@@ -78,9 +78,13 @@ export function HubSummary({
   onOpenView: (v: View) => void;
 }) {
   const ourFinal = data.finalStandings.find(s => s.isUs);
-  const scoredMatches = data.matches.filter(m => m.hasScores && m.weWon !== null);
-  const totalW = scoredMatches.filter(m => m.weWon === true).length;
-  const totalL = scoredMatches.filter(m => m.weWon === false).length;
+  const matchOutcome = (m: TournamentData['matches'][number]) =>
+    m.outcome ?? (m.weWon === true ? 'win' : m.weWon === false ? 'loss' : null);
+  const scoredMatches = data.matches.filter(m => m.hasScores && matchOutcome(m) !== null);
+  const totalW = scoredMatches.filter(m => matchOutcome(m) === 'win').length;
+  const totalL = scoredMatches.filter(m => matchOutcome(m) === 'loss').length;
+  const totalT = scoredMatches.filter(m => matchOutcome(m) === 'tie').length;
+  const recordLabel = totalT > 0 ? `${totalW}W–${totalL}L–${totalT}T` : `${totalW}W–${totalL}L`;
 
   const upcomingMatches = data.matches
     .filter(m => !m.hasScores)
@@ -93,7 +97,9 @@ export function HubSummary({
 
   const latestPool = data.pools.length > 0 ? data.pools[data.pools.length - 1] : null;
   const ourPoolRow = (latestPool?.standings || data.poolStandings).find(s => s.isUs) || null;
-  const poolPlayed = ourPoolRow ? (ourPoolRow.matchesWon + ourPoolRow.matchesLost) > 0 : false;
+  const poolPlayed = ourPoolRow
+    ? (ourPoolRow.matchesWon + ourPoolRow.matchesLost + ourPoolRow.setsWon + ourPoolRow.setsLost) > 0
+    : false;
 
   const workBeforeMatch =
     nextWork &&
@@ -116,7 +122,7 @@ export function HubSummary({
             </span>
             {scoredMatches.length > 0 && (
               <span className="text-xs font-semibold font-mono tnum text-accent-hi bg-panel-2 border border-line rounded-md px-2 py-0.5">
-                {totalW}W–{totalL}L
+                {recordLabel}
               </span>
             )}
           </div>
@@ -196,7 +202,7 @@ export function HubSummary({
           </div>
           <div className="mt-1.5 text-sm font-semibold text-fg">
             {scoredMatches.length > 0
-              ? `Overall record: ${totalW}W–${totalL}L`
+              ? `Overall record: ${recordLabel}`
               : `${data.poolName || data.division} · Schedule loaded`}
           </div>
           <div className="text-xs font-semibold text-muted mt-1">
@@ -209,6 +215,9 @@ export function HubSummary({
         <div className="flex items-center gap-2 text-xs text-muted pt-0.5">
           <span className="bg-[#edf3fc] border border-accent/25 rounded-md px-2 py-0.5 font-mono font-semibold tnum text-accent-hi">
             Pool {ourPoolRow.matchesWon}-{ourPoolRow.matchesLost}
+            {ourPoolRow.matchesWon + ourPoolRow.matchesLost === 0 && (ourPoolRow.setsWon + ourPoolRow.setsLost) > 0
+              ? ` (${ourPoolRow.setsWon}-${ourPoolRow.setsLost} sets)`
+              : ''}
           </span>
           <span className="truncate">
             {latestPool?.poolName || data.poolName}

@@ -24,32 +24,36 @@ function renderMatch(m: ActiveBracketMatch, key: number, teamCode: string) {
   const isPending2 = !m.hasScores && displayTeam2.startsWith('Winner of');
   const borderColor = m.hasUs
     ? m.hasScores
-      ? m.weWon ? 'border-emerald-300 bg-emerald-50/30' : 'border-rose-300 bg-rose-50/30'
+      ? m.weWon === true
+        ? 'border-emerald-300 bg-emerald-50/30'
+        : m.weWon === false
+          ? 'border-rose-300 bg-rose-50/30'
+          : 'border-slate-300 bg-slate-50/40'
       : 'border-accent/50 bg-[#edf3fc]/50'
     : m.isWinnersSide ? 'border-line bg-panel' : 'border-line/70 bg-ink/50';
-  const winnerTeam = m.hasScores ? (m.team1Won ? displayTeam1 : displayTeam2) : null;
+  const winnerTeam = m.hasScores ? (m.team1Won ? displayTeam1 : m.team2Won ? displayTeam2 : null) : null;
   return (
     <div key={key} className={`rounded-xl border px-3.5 py-3 ${borderColor}`}>
       <div className="flex items-center justify-between gap-2 mb-1">
         <span className="text-xs text-faint">{m.matchName}</span>
         <span className="text-xs text-muted font-mono tnum">{m.time} {m.court}</span>
       </div>
-      <div className={`flex items-center justify-between gap-2 py-1 ${sameTeam(m.team1code, teamCode) ? 'text-accent-hi font-semibold' : m.hasScores && !m.team1Won ? 'text-faint' : isPending1 ? 'text-faint italic' : 'text-fg'}`}>
+      <div className={`flex items-center justify-between gap-2 py-1 ${sameTeam(m.team1code, teamCode) ? 'text-accent-hi font-semibold' : m.hasScores && m.team2Won ? 'text-faint' : isPending1 ? 'text-faint italic' : 'text-fg'}`}>
         <span className="text-sm font-medium min-w-0">
           {displayTeam1}
           {code1 && !isPending1 && <span className="ml-1.5 text-[11px] font-mono font-normal text-faint">{code1}</span>}
         </span>
         {m.hasScores && m.team1Won && <span className="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-md font-bold shrink-0">WIN</span>}
-        {m.hasScores && !m.team1Won && sameTeam(m.team1code, teamCode) && <span className="text-xs bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-md font-bold shrink-0">LOST</span>}
+        {m.hasScores && m.team2Won && sameTeam(m.team1code, teamCode) && <span className="text-xs bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-md font-bold shrink-0">LOST</span>}
       </div>
       <div className="border-t border-line my-1" />
-      <div className={`flex items-center justify-between gap-2 py-1 ${sameTeam(m.team2code, teamCode) ? 'text-accent-hi font-semibold' : m.hasScores && !m.team2Won ? 'text-faint' : isPending2 ? 'text-faint italic' : 'text-fg'}`}>
+      <div className={`flex items-center justify-between gap-2 py-1 ${sameTeam(m.team2code, teamCode) ? 'text-accent-hi font-semibold' : m.hasScores && m.team1Won ? 'text-faint' : isPending2 ? 'text-faint italic' : 'text-fg'}`}>
         <span className="text-sm font-medium min-w-0">
           {displayTeam2}
           {code2 && !isPending2 && <span className="ml-1.5 text-[11px] font-mono font-normal text-faint">{code2}</span>}
         </span>
         {m.hasScores && m.team2Won && <span className="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-md font-bold shrink-0">WIN</span>}
-        {m.hasScores && !m.team2Won && sameTeam(m.team2code, teamCode) && <span className="text-xs bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-md font-bold shrink-0">LOST</span>}
+        {m.hasScores && m.team1Won && sameTeam(m.team2code, teamCode) && <span className="text-xs bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-md font-bold shrink-0">LOST</span>}
       </div>
       {m.hasScores && m.sets.length > 0 && (
         <div className="flex gap-2 mt-2 pt-2 border-t border-line">
@@ -143,7 +147,7 @@ export function BracketSection({
     : null;
   const poolHasScores = Boolean(
     data.futurePaths.some(f => ((f.teamAtRankWon ?? 0) + (f.teamAtRankLost ?? 0)) > 0)
-    || seedPool?.standings.some(s => (s.matchesWon + s.matchesLost) > 0),
+    || seedPool?.standings.some(s => (s.matchesWon + s.matchesLost + s.setsWon + s.setsLost) > 0),
   );
 
   // Determine whether a direct bracket card is still reachable based on live

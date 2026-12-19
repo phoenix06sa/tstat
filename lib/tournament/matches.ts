@@ -19,6 +19,8 @@ export interface SetScore {
   them: number | null;
 }
 
+export type MatchOutcome = 'win' | 'loss' | 'tie' | null;
+
 export interface TeamMatch {
   matchName: string;
   time: string;
@@ -30,6 +32,7 @@ export interface TeamMatch {
   hasScores: boolean;
   sets: SetScore[];
   weWon: boolean | null;
+  outcome: MatchOutcome;
   isPoolPlay: boolean;
   timestamp: number;
 }
@@ -57,12 +60,26 @@ export function buildMatches(past: any, current: any, teamId: string, playDates:
     seenMatchIds.add(matchId);
     const opponent = iFirst ? m.SecondTeamName : m.FirstTeamName;
     const opponentCode = opponentIdentity(m, iFirst);
-    const ourWon = iFirst ? m.FirstTeamWon : m.SecondTeamWon;
+    const ourWon = Boolean(iFirst ? m.FirstTeamWon : m.SecondTeamWon);
+    const oppWon = Boolean(iFirst ? m.SecondTeamWon : m.FirstTeamWon);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const sets = (m.Sets || []).map((s: any) => ({
+    const sets: SetScore[] = (m.Sets || []).map((s: any) => ({
       us: iFirst ? s.FirstTeamScore : s.SecondTeamScore,
       them: iFirst ? s.SecondTeamScore : s.FirstTeamScore,
     }));
+    // AES returns TypeOfOutcome === 3 with FirstTeamWon === false and
+    // SecondTeamWon === false for a 2-set split (1-1 tie). Never fall through
+    // to weWon = false when neither team won the match.
+    const playedSets = sets.filter(s => s.us !== null && s.them !== null);
+    const setsUs = playedSets.filter(s => (s.us ?? 0) > (s.them ?? 0)).length;
+    const setsThem = playedSets.filter(s => (s.them ?? 0) > (s.us ?? 0)).length;
+    let outcome: MatchOutcome = null;
+    if (m.HasScores) {
+      if (ourWon && !oppWon) outcome = 'win';
+      else if (oppWon && !ourWon) outcome = 'loss';
+      else if (m.TypeOfOutcome === 3 || (playedSets.length > 0 && setsUs === setsThem)) outcome = 'tie';
+    }
+    const weWon = outcome === 'win' ? true : outcome === 'loss' ? false : null;
     const sched = m.ScheduledStartDateTime && !m.ScheduledStartDateTime.startsWith('0001-') ? m.ScheduledStartDateTime : '';
     const playDay = sched ? '' : (playDates[`${playType}:${playName}`] || playDates[playName] || '');
     matches.push({
@@ -75,7 +92,8 @@ export function buildMatches(past: any, current: any, teamId: string, playDates:
       workTeam: m.WorkTeamText,
       hasScores: m.HasScores,
       sets,
-      weWon: m.HasScores ? ourWon : null,
+      weWon,
+      outcome,
       isPoolPlay: playType === 0,
       // Unscheduled matches sort to the end of their play's day (a final
       // follows the semis), or to the very end if the day is unknown too

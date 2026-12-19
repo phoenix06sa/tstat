@@ -4,21 +4,45 @@ import type { PoolInfo, PoolMatch, SetScore, TournamentData, WorkAssignment } fr
 import { clubTeamCode, dateKey, splitDateLabel } from './types';
 import { SectionHeader } from './SectionHeader';
 
-export function SetScores({ sets, hasScores, eventComplete }: { sets: SetScore[]; hasScores: boolean; eventComplete?: boolean }) {
+export function SetScores({
+  sets,
+  hasScores,
+  eventComplete,
+  showPointDiff = false,
+}: {
+  sets: SetScore[];
+  hasScores: boolean;
+  eventComplete?: boolean;
+  showPointDiff?: boolean;
+}) {
   const emptyLabel = eventComplete ? 'No result recorded' : 'No scores yet';
   if (!hasScores) return <span className="text-faint text-sm">{emptyLabel}</span>;
   const played = sets.filter(s => s.us !== null && s.them !== null);
   if (!played.length) return <span className="text-faint text-sm">{emptyLabel}</span>;
+  const ptsUs = played.reduce((sum, s) => sum + (s.us ?? 0), 0);
+  const ptsThem = played.reduce((sum, s) => sum + (s.them ?? 0), 0);
+  const diff = ptsUs - ptsThem;
   return (
-    <div className="flex gap-2 mt-1.5">
+    <div className="flex flex-wrap items-center gap-2 mt-1.5">
       {played.map((s, i) => {
         const weWon = (s.us ?? 0) > (s.them ?? 0);
+        const tied = (s.us ?? 0) === (s.them ?? 0);
+        const cls = weWon
+          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+          : tied
+            ? 'bg-slate-100 text-slate-700 border-slate-200'
+            : 'bg-rose-50 text-rose-700 border-rose-200';
         return (
-          <span key={i} className={`text-sm font-mono font-semibold tnum px-2 py-0.5 rounded-md border ${weWon ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
+          <span key={i} className={`text-sm font-mono font-semibold tnum px-2 py-0.5 rounded-md border ${cls}`}>
             {s.us}-{s.them}
           </span>
         );
       })}
+      {showPointDiff && (
+        <span className={`text-xs font-mono font-medium tnum ${diff > 0 ? 'text-emerald-700' : diff < 0 ? 'text-rose-700' : 'text-muted'}`}>
+          {ptsUs}–{ptsThem} ({diff > 0 ? `+${diff}` : diff} pts)
+        </span>
+      )}
     </div>
   );
 }
@@ -83,11 +107,18 @@ export function PoolDaysSection({ data, part, onScenario }: {
 
   const matchCard = (m: PoolMatch, i: number) => {
     const oppCode = clubTeamCode(m.opponentCode);
+    const outcome = m.outcome ?? (m.weWon === true ? 'win' : m.weWon === false ? 'loss' : null);
+    const borderCls =
+      outcome === 'win' ? '!border-emerald-300 border-l-4 !border-l-emerald-500' :
+      outcome === 'loss' ? '!border-rose-300 border-l-4 !border-l-rose-500' :
+      outcome === 'tie' ? '!border-slate-300 border-l-4 !border-l-slate-400' : '';
+    const badgeCls =
+      outcome === 'win' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+      outcome === 'loss' ? 'bg-rose-50 text-rose-700 border-rose-200' :
+      'bg-slate-100 text-slate-700 border-slate-300';
+    const badgeLabel = outcome === 'win' ? 'WIN' : outcome === 'loss' ? 'LOSS' : 'SPLIT';
     return (
-      <div key={i} className={`panel p-4 ${
-        m.weWon === true ? '!border-emerald-300 border-l-4 !border-l-emerald-500' :
-        m.weWon === false ? '!border-rose-300 border-l-4 !border-l-rose-500' : ''
-      }`}>
+      <div key={i} className={`panel p-4 ${borderCls}`}>
         <div className="flex items-start justify-between gap-2">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1 flex-wrap">
@@ -105,11 +136,11 @@ export function PoolDaysSection({ data, part, onScenario }: {
                 </div>
               )
               : <div className="font-semibold text-faint italic text-base">Opponent TBD</div>}
-            <SetScores sets={m.sets} hasScores={m.hasScores} eventComplete={data.eventComplete} />
+            <SetScores sets={m.sets} hasScores={m.hasScores} eventComplete={data.eventComplete} showPointDiff={outcome === 'tie'} />
           </div>
-          {m.weWon !== null && (
-            <div className={`text-xs font-bold px-2.5 py-1 rounded-lg border shrink-0 ${m.weWon ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
-              {m.weWon ? 'WIN' : 'LOSS'}
+          {outcome !== null && (
+            <div className={`text-xs font-bold px-2.5 py-1 rounded-lg border shrink-0 ${badgeCls}`}>
+              {badgeLabel}
             </div>
           )}
         </div>
@@ -158,7 +189,7 @@ export function PoolDaysSection({ data, part, onScenario }: {
                       {s.teamName}
                       {code && <span className="ml-1.5 text-[11px] font-mono font-normal text-faint">{code}</span>}
                     </div>
-                    {s.tiebreaker && (s.matchesWon + s.matchesLost) > 0 && (
+                    {s.tiebreaker && (s.matchesWon + s.matchesLost + s.setsWon + s.setsLost) > 0 && (
                       <div className={`text-xs mt-0.5 ${s.isUs ? 'text-accent-hi/80' : 'text-muted'}`}>
                         ↑ {s.tiebreaker}
                       </div>

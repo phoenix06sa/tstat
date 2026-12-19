@@ -59,6 +59,9 @@ function buildBracketViewFromPlay(bracketPlay: any, teamCode: string, bracketFin
       s1: s.FirstTeamScore,
       s2: s.SecondTeamScore,
     })).filter((s: { s1: number | null }) => s.s1 !== null);
+    const t1Won = Boolean(m.FirstTeamWon);
+    const t2Won = Boolean(m.SecondTeamWon);
+    const hasWinner = t1Won || t2Won;
     allMatches[mid] = {
       matchId: mid,
       matchName: m.FullName,
@@ -74,9 +77,9 @@ function buildBracketViewFromPlay(bracketPlay: any, teamCode: string, bracketFin
       team2Real: !!t2?.Name,
       hasUs: isUs1 || isUs2,
       hasScores: m.HasScores || false,
-      team1Won: m.FirstTeamWon || false,
-      team2Won: m.SecondTeamWon || false,
-      weWon: m.HasScores ? (isUs1 ? m.FirstTeamWon : m.SecondTeamWon) : null,
+      team1Won: t1Won,
+      team2Won: t2Won,
+      weWon: m.HasScores && hasWinner && (isUs1 || isUs2) ? (isUs1 ? t1Won : t2Won) : null,
       sets,
       depth,
       resolvedTeam1: m.HasScores

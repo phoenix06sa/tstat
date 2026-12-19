@@ -69,10 +69,14 @@ export function buildPoolStandings(rawTeams: any[], teamCode: string): PoolStand
   }
   const tiebreakers: Record<string, string> = {};
   for (const [record, group] of Object.entries(matchRecordGroups)) {
-    if (group.length < 2 || record === '0-0') continue;
-    const setPercs = group.map((t: { SetPercent: unknown }) => toFiniteNumber(t.SetPercent));
+    const playedGroup = group.filter(
+      (t: { MatchesWon?: number; MatchesLost?: number; SetsWon?: number; SetsLost?: number }) =>
+        (t.MatchesWon || 0) + (t.MatchesLost || 0) + (t.SetsWon || 0) + (t.SetsLost || 0) > 0,
+    );
+    if (playedGroup.length < 2) continue;
+    const setPercs = playedGroup.map((t: { SetPercent: unknown }) => toFiniteNumber(t.SetPercent));
     const allSameSetPerc = setPercs.every((v: number | null) => v === setPercs[0]);
-    for (const t of group) {
+    for (const t of playedGroup) {
       const k = teamKey(t);
       if (!k) continue;
       const sp = toFiniteNumber(t.SetPercent);

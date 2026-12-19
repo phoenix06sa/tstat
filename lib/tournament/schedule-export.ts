@@ -61,7 +61,8 @@ export function formatScheduleForChat(data: TournamentData, shareUrl: string): s
             .filter(s => s.us !== null && s.them !== null)
             .map(s => `${s.us}-${s.them}`)
             .join(', ');
-          const badge = m.weWon === true ? 'W' : m.weWon === false ? 'L' : '';
+          const outcome = m.outcome ?? (m.weWon === true ? 'win' : m.weWon === false ? 'loss' : null);
+          const badge = outcome === 'win' ? 'W' : outcome === 'loss' ? 'L' : outcome === 'tie' ? 'Split' : '';
           result = setsStr ? ` [${badge ? `${badge} ` : ''}${setsStr}]` : (badge ? ` [${badge}]` : '');
         }
         lines.push(`• ${item.time} — ${opp}${courtStr}${result}`);

@@ -690,3 +690,156 @@ test('AES Power Bracket teams (Winter Smash 2026 15 Girls): all 8 bracket-only t
   assert.equal(byName('Match 10').y, byName('Match 9').y);
   assert.ok(byName('Match 7').x < byName('Match 1').x && byName('Match 5').x > byName('Match 1').x);
 });
+
+test('AES 2-set split matches: classified as tie/split (never loss) with point-ratio tiebreaker', () => {
+  // Exact AES live shape from Winter Smash 2026 15 Girls Pool 1 (CTX Juniors 15 Silver vs Aus Velocity 158 Jade)
+  const splitCurrent = [
+    {
+      Play: { Type: 0, FullName: 'Pool 1' },
+      PlayType: 0,
+      Matches: [
+        {
+          MatchId: -50123,
+          MatchFullName: 'Match 1',
+          FirstTeamId: 216724,
+          FirstTeamName: 'CTX Juniors 15 Silver',
+          FirstTeamWon: false,
+          SecondTeamId: 243869,
+          SecondTeamName: 'Aus Velocity 158 Jade',
+          SecondTeamWon: false,
+          HasScores: true,
+          TypeOfOutcome: 3,
+          Sets: [
+            { FirstTeamScore: 25, SecondTeamScore: 13, ScoreText: '25-13', IsDecidingSet: false },
+            { FirstTeamScore: 20, SecondTeamScore: 25, ScoreText: '20-25', IsDecidingSet: false },
+          ],
+          WorkTeamText: 'Sweet Digs 15U (LS)',
+          Court: { Name: 'CTX Fieldhouse 3' },
+          ScheduledStartDateTime: '2026-12-19T07:30:00',
+        },
+        {
+          // Partial / in-progress match with 1 set posted and no winner declared yet
+          MatchId: -50124,
+          MatchFullName: 'Match 2',
+          FirstTeamId: 216724,
+          FirstTeamName: 'CTX Juniors 15 Silver',
+          FirstTeamWon: false,
+          SecondTeamId: 222577,
+          SecondTeamName: 'Sweet Digs 15U',
+          SecondTeamWon: false,
+          HasScores: true,
+          TypeOfOutcome: 0,
+          Sets: [
+            { FirstTeamScore: 25, SecondTeamScore: 18, ScoreText: '25-18', IsDecidingSet: false },
+            { FirstTeamScore: null, SecondTeamScore: null, ScoreText: '', IsDecidingSet: false },
+          ],
+          WorkTeamText: 'Aus Velocity 158 Jade (LS)',
+          Court: { Name: 'CTX Fieldhouse 3' },
+          ScheduledStartDateTime: '2026-12-19T11:30:00',
+        },
+      ],
+    },
+  ];
+
+  // From team 1's perspective (CTX Juniors 15 Silver)
+  const matchesTeam1 = buildMatches([], splitCurrent, '216724');
+  assert.equal(matchesTeam1[0].hasScores, true);
+  assert.equal(matchesTeam1[0].outcome, 'tie');
+  assert.equal(matchesTeam1[0].weWon, null, 'split match must not set weWon = false');
+  assert.deepEqual(matchesTeam1[0].sets, [{ us: 25, them: 13 }, { us: 20, them: 25 }]);
+  assert.equal(matchesTeam1[1].outcome, null, 'in-progress match with no winner must not be classified as loss or tie');
+  assert.equal(matchesTeam1[1].weWon, null);
+
+  // From team 2's perspective (Aus Velocity 158 Jade)
+  const matchesTeam2 = buildMatches([], splitCurrent, '243869');
+  assert.equal(matchesTeam2[0].outcome, 'tie');
+  assert.equal(matchesTeam2[0].weWon, null);
+  assert.deepEqual(matchesTeam2[0].sets, [{ us: 13, them: 25 }, { us: 25, them: 20 }]);
+
+  // Pool standings tiebreaker: 0-0 teams that have played sets get ranked by point ratio; unplayed 0-0 team does not
+  const poolStandings = buildPoolStandings(
+    [
+      {
+        TeamName: 'CTX Juniors 15 Silver',
+        TeamCode: 'g15ctxjr4ls',
+        MatchesWon: 0,
+        MatchesLost: 0,
+        SetsWon: 1,
+        SetsLost: 1,
+        MatchPercent: 0,
+        SetPercent: 0.5,
+        PointRatio: 45 / 38,
+        FinishRank: null,
+        OverallRank: null,
+        FinishRankText: '',
+      },
+      {
+        TeamName: 'Aus Velocity 158 Jade',
+        TeamCode: 'g15avvbc8ls',
+        MatchesWon: 0,
+        MatchesLost: 0,
+        SetsWon: 1,
+        SetsLost: 1,
+        MatchPercent: 0,
+        SetPercent: 0.5,
+        PointRatio: 38 / 45,
+        FinishRank: null,
+        OverallRank: null,
+        FinishRankText: '',
+      },
+      {
+        TeamName: 'Sweet Digs 15U',
+        TeamCode: 'g15sdigs1ls',
+        MatchesWon: 0,
+        MatchesLost: 0,
+        SetsWon: 0,
+        SetsLost: 0,
+        MatchPercent: 'NaN',
+        SetPercent: 'NaN',
+        PointRatio: 'NaN',
+        FinishRank: null,
+        OverallRank: null,
+        FinishRankText: '',
+      },
+    ],
+    'g15ctxjr4ls',
+  );
+  assert.equal(poolStandings[0].teamCode, 'g15ctxjr4ls');
+  assert.match(poolStandings[0].tiebreaker || '', /point ratio \(1\.184\)/);
+  assert.equal(poolStandings[1].teamCode, 'g15avvbc8ls');
+  assert.match(poolStandings[1].tiebreaker || '', /point ratio \(0\.844\)/);
+  assert.equal(poolStandings[2].tiebreaker, null, 'unplayed team should not show a tiebreaker');
+
+  // Schedule chat export labels split as [Split 25-13, 20-25], never [L ...]
+  const chat = formatScheduleForChat(
+    {
+      team: 'CTX Juniors 15 Silver',
+      teamCode: 'g15ctxjr4ls',
+      teamId: '216724',
+      event: 'Winter Smash 2026',
+      venue: 'CTX Fieldhouse',
+      dates: 'Dec 19, 2026',
+      division: '15 Girls',
+      fetchedAt: '2026-12-19T15:16:00.000Z',
+      poolName: 'Round 1 Group 1 Pool 1',
+      poolCourt: 'CTX Fieldhouse 3',
+      poolStandings: [],
+      pools: [],
+      matches: [matchesTeam1[0]],
+      workAssignments: [],
+      futurePaths: [],
+      chainedPaths: [],
+      bracketCards: [],
+      projection: null,
+      currentProjectedRank: 1,
+      activeBracket: null,
+      activeBrackets: {},
+      finalStandings: [],
+      totalTeams: 17,
+      eventComplete: false,
+    },
+    '',
+  );
+  assert.match(chat, /\[Split 25-13, 20-25\]/);
+  assert.doesNotMatch(chat, /\[L /);
+});

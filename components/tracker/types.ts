@@ -5,6 +5,8 @@ export interface SetScore {
   s2?: number | null;
 }
 
+export type MatchOutcome = 'win' | 'loss' | 'tie' | null;
+
 export interface PoolMatch {
   matchName: string;
   time: string;
@@ -16,6 +18,7 @@ export interface PoolMatch {
   hasScores: boolean;
   sets: SetScore[];
   weWon: boolean | null;
+  outcome?: MatchOutcome;
   isPoolPlay: boolean;
   timestamp?: number;
 }

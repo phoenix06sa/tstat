@@ -45,9 +45,11 @@ function AesMatchBox({
 
   const frameStyle = m.hasUs
     ? m.hasScores
-      ? m.weWon
+      ? m.weWon === true
         ? 'border-emerald-400 bg-panel ring-1 ring-emerald-200'
-        : 'border-rose-300 bg-panel ring-1 ring-rose-200'
+        : m.weWon === false
+          ? 'border-rose-300 bg-panel ring-1 ring-rose-200'
+          : 'border-slate-300 bg-panel ring-1 ring-slate-200'
       : 'border-accent bg-panel ring-1 ring-accent/25'
     : 'border-line-hi bg-panel';
 
