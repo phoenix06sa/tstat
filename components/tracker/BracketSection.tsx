@@ -78,6 +78,14 @@ function renderMatch(m: ActiveBracketMatch, key: number, teamCode: string) {
 }
 
 export function BracketMatchList({ view, teamCode }: { view: ActiveBracket; teamCode: string }) {
+  const hasMatches = view.winnersRounds.some(r => r.matches.length > 0) || view.placementMatches.length > 0;
+  if (!hasMatches && view.poolStandings && view.poolStandings.length > 0) {
+    return (
+      <div className="border-t border-line">
+        <BracketTree bracket={view} teamCode={teamCode} />
+      </div>
+    );
+  }
   return (
     <div className="border-t border-line">
       {view.winnersRounds.map((round, ri) => (

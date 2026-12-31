@@ -271,14 +271,15 @@ export function buildUnifiedBracketGroups(data: TournamentData): UnifiedBracketG
   for (const [name, v] of Object.entries(data.activeBrackets || {})) {
     if (!v || seen.has(name)) continue;
     seen.add(name);
+    const hasUsInPool = Boolean(v.poolStandings?.some(s => s.isUs));
     rawItems.push({
       name,
       finishRange: v.finishRange?.note || '',
-      date: '',
+      date: v.date || '',
       time: v.startTime || '',
-      teamCount: 0,
+      teamCount: v.poolStandings?.length || 0,
       detail: '',
-      isOurs: false,
+      isOurs: hasUsInPool,
       isPredicted: false,
       isChallenge: false,
       isPoolGroup: v.winnersRounds.length === 1 && !v.winnersRounds[0].isChampPath,

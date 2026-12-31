@@ -5,7 +5,7 @@ import type { DayPlays, BracketEntry } from '@/lib/tournament/types';
 import { buildPoolStandings } from '@/lib/tournament/standings';
 import { buildMatches, buildWorkAssignments } from '@/lib/tournament/matches';
 import { buildFinishRanges, buildBracketPaths, normalizePoolKey } from '@/lib/tournament/bracket-paths';
-import { buildActiveBracket, buildAllBracketViews } from '@/lib/tournament/active-bracket';
+import { buildActiveBracket, buildAllBracketViews, buildPlayoffPoolViews } from '@/lib/tournament/active-bracket';
 import { buildFinalStandings } from '@/lib/tournament/final-standings';
 
 export const dynamic = 'force-dynamic';
@@ -221,8 +221,12 @@ export async function GET(req: Request) {
 
     const activeBracket = buildActiveBracket({ current, past, allDaysPlays, teamCode, bracketFinishRanges });
     // Scored view for every bracket (keyed by name), so non-Gold brackets
-    // render the same way once their teams are slotted
-    const activeBrackets = buildAllBracketViews({ brackets: allBrackets, teamCode, bracketFinishRanges });
+    // render the same way once their teams are slotted — plus any Round 2+
+    // Challenge/Playoff pools that feed into or sit alongside final brackets.
+    const activeBrackets = {
+      ...buildAllBracketViews({ brackets: allBrackets, teamCode, bracketFinishRanges }),
+      ...buildPlayoffPoolViews({ allDaysPlays, finalBrackets, teamCode }),
+    };
     const finalStandings = buildFinalStandings(finalDay, TEAM_NAME);
 
     // Whether the event's last day has passed — lets the UI distinguish

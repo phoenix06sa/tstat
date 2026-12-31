@@ -194,14 +194,72 @@ export function BracketTree({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bracket.bracketName, layout?.isCenterStart, layout?.initialScrollX]);
 
-  // Sunday playoff pools (like Gold B Pool / Gold C Pool) render cleanly as a
-  // responsive grid of AES-style match boxes rather than a bracket tree.
+  // Sunday playoff pools (like OTTO Gold B/C Pools with matches, or AES Round 2+
+  // Challenge / Silver / Bronze Pools with team standings & seed slots) render
+  // cleanly inside the Brackets view rather than as an elimination tree.
   if (isPoolGroup) {
+    const poolMatches = bracket.winnersRounds[0]?.matches || [];
+    const standings = bracket.poolStandings || [];
+    if (poolMatches.length === 0 && standings.length > 0) {
+      const hasScores = standings.some(
+        s => (s.matchesWon || 0) + (s.matchesLost || 0) + (s.setsWon || 0) + (s.setsLost || 0) > 0,
+      );
+      return (
+        <div className="p-3.5 space-y-2">
+          <div className="eyebrow px-0.5">{hasScores ? 'Pool Standings' : 'Pool Teams / Seed Slots'}</div>
+          <div className="rounded-lg border border-line overflow-hidden divide-y divide-line">
+            {standings.map((s, idx) => {
+              const isUs = s.isUs || sameTeam(s.teamCode, teamCode);
+              const code = clubTeamCode(s.displayCode || s.teamCode);
+              const isPlaceholder = !s.teamCode && /^(1st|2nd|3rd|4th|Winner|Loser)/i.test(s.teamName);
+              return (
+                <div
+                  key={`${s.teamCode || s.teamName}-${idx}`}
+                  className={`px-3 py-2 flex items-center justify-between gap-2 text-xs ${
+                    isUs ? 'bg-[#edf3fc]/80' : 'bg-panel'
+                  }`}
+                >
+                  <div className="min-w-0 flex items-baseline gap-2">
+                    <span className="font-mono text-[11px] text-faint w-4 shrink-0 tnum">
+                      {s.finishRank ?? idx + 1}
+                    </span>
+                    <span
+                      className={`truncate ${
+                        isUs
+                          ? 'text-accent-hi font-bold'
+                          : isPlaceholder
+                            ? 'text-muted italic'
+                            : 'text-fg font-medium'
+                      }`}
+                    >
+                      {s.teamName}
+                    </span>
+                    {code && !isPlaceholder && (
+                      <span className="text-[10px] font-mono text-faint shrink-0">{code}</span>
+                    )}
+                  </div>
+                  {hasScores && (
+                    <div className="flex items-center gap-2.5 shrink-0 font-mono text-[11px] tnum">
+                      <span className="font-semibold text-fg">
+                        {s.matchesWon}-{s.matchesLost}
+                      </span>
+                      <span className="text-muted">
+                        ({s.setsWon}-{s.setsLost})
+                      </span>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="p-3.5 space-y-2.5">
         <div className="eyebrow px-0.5">{bracket.winnersRounds[0].label}</div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {bracket.winnersRounds[0].matches.map(m => (
+          {poolMatches.map(m => (
             <AesMatchBox key={m.matchId} match={m} teamCode={teamCode} style={{ height: CARD_H }} />
           ))}
         </div>

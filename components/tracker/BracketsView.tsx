@@ -99,7 +99,11 @@ export function BracketsView({ data }: { data: TournamentData }) {
   );
 
   const renderGroup = (g: UnifiedBracketGroup, showGroupHeader: boolean) => {
-    const feedersOpen = expandedFeeders.has(g.id);
+    // Auto-open qualifying pools when the bracket above is a single final match
+    // (e.g. Gold Bracket: 1st Challenge Pool 1 vs 1st Challenge Pool 2) so the
+    // Round 2 Challenge Pools are visible immediately; still toggleable.
+    const defaultOpen = g.trees.length === 1 && g.trees[0].view.totalMatches <= 1;
+    const feedersOpen = defaultOpen ? !expandedFeeders.has(g.id) : expandedFeeders.has(g.id);
     return (
       <div key={g.id} className="space-y-3">
         {showGroupHeader && (

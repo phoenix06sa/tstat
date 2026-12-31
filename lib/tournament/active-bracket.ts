@@ -8,7 +8,8 @@
 // substituting winners until no more changes, so all rounds fill in as the
 // day progresses.
 
-import { fmtTime, teamKey, sameTeam, extractBracketTeams } from '@/lib/aes';
+import { fmtDate, fmtTime, teamKey, sameTeam, extractBracketTeams, extractAllSources } from '@/lib/aes';
+import { buildPoolStandings } from './standings';
 import type { DayPlays, FinishRangeMap } from './types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -295,5 +296,88 @@ export function buildAllBracketViews(input: AllBracketViewsInput): Record<string
     const view = buildBracketViewFromPlay(play, teamCode, bracketFinishRanges);
     if (view) out[name] = view;  // last day wins (don't skip if already present)
   }
+  return out;
+}
+
+// Build Brackets-tab pool views for AES Round 2+ playoff / challenge pools
+// (PlayType === 0) that either feed directly into a final-day bracket (e.g.
+// 15 Open Challenge Pool 1 & 2 -> Gold Bracket, 14 Girls Round 2 Pool 1 & 2 ->
+// Gold Bracket) or are explicitly named playoff/tier pools (Silver Pool, Bronze
+// Pool, Challenge Pool). Regular multi-day re-pools (e.g. AAU Round 2 Pool 1-32)
+// are NOT included unless directly referenced by a final-day bracket.
+export interface PlayoffPoolViewsInput {
+  allDaysPlays: DayPlays[];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  finalBrackets: any[];
+  teamCode: string;
+}
+
+function slotRefsPoolKey(slotText: string, shortKey: string): boolean {
+  if (!slotText || !shortKey || shortKey.length < 3) return false;
+  const escaped = shortKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|[-\\s])${escaped}(?:$|\\b)`, 'i').test(slotText);
+}
+
+export function buildPlayoffPoolViews(input: PlayoffPoolViewsInput): Record<string, object> {
+  const { allDaysPlays, finalBrackets, teamCode } = input;
+  const out: Record<string, object> = {};
+
+  // Collect all slot texts from final-day brackets so we know which Round 2+
+  // pools directly feed into Gold/Silver/etc. brackets.
+  const finalSlotTexts: string[] = [];
+  for (const b of finalBrackets) {
+    for (const s of extractAllSources(b)) finalSlotTexts.push(s);
+  }
+
+  const tierPoolRe = /\b(challenge|gold|silver|bronze|copper|flight|playoff|championship)\b/i;
+
+  for (const dayData of allDaysPlays) {
+    const dayHasBrackets = dayData.plays.some((p: { PlayType: number }) => p.PlayType === 1);
+    for (const play of dayData.plays) {
+      if (play.PlayType !== 0) continue;
+      const fullName: string = play.FullName || '';
+      const completeName: string = play.CompleteFullName || fullName;
+      const isRound2Plus = /\bRound\s+[2-9]\b/i.test(completeName);
+      if (!isRound2Plus && !dayHasBrackets) continue;
+
+      const shortKey: string = play.CompleteShortName || play.ShortName || '';
+      const altShortKey: string = play.ShortName || '';
+      const feedsFinalBracket = finalSlotTexts.some(
+        st => slotRefsPoolKey(st, shortKey) || (altShortKey !== shortKey && slotRefsPoolKey(st, altShortKey)),
+      );
+      const isNamedPlayoffPool = tierPoolRe.test(fullName) && (isRound2Plus || dayHasBrackets);
+      if (!feedsFinalBracket && !isNamedPlayoffPool) continue;
+
+      // Disambiguate generic "Pool 1" in Round 2+ (e.g. "Round 2 Pool 1") so it
+      // doesn't look like Saturday's Round 1 Pool 1.
+      const roundMatch = completeName.match(/\b(Round\s+\d+)\b/i);
+      const displayName = /^Pool\s+\d+$/i.test(fullName) && roundMatch
+        ? `${roundMatch[1]} ${fullName}`
+        : fullName || completeName;
+
+      const rawTeams = play.Teams || [];
+      const standings = buildPoolStandings(rawTeams, teamCode);
+      const populated = rawTeams.some(
+        (t: { TeamName?: string | null; MatchesWon?: number; MatchesLost?: number }) =>
+          Boolean(t.TeamName) || ((t.MatchesWon || 0) + (t.MatchesLost || 0)) > 0,
+      );
+
+      out[displayName] = {
+        bracketName: displayName,
+        completeName,
+        shortKey: shortKey || altShortKey,
+        date: fmtDate(dayData.date),
+        courts: (play.Courts || []).map((c: { Name: string }) => c.Name),
+        winnersRounds: [{ label: 'Pool Teams & Standings', isChampPath: false, matches: [] }],
+        placementMatches: [],
+        poolStandings: standings,
+        totalMatches: 0,
+        startTime: '',
+        populated,
+        finishRange: null,
+      };
+    }
+  }
+
   return out;
 }

@@ -148,9 +148,11 @@ export interface ActiveBracket {
   bracketName: string;
   completeName: string;
   shortKey?: string;
+  date?: string;
   courts: string[];
   winnersRounds: ActiveBracketRound[];
   placementMatches: ActiveBracketMatch[];
+  poolStandings?: Standing[];
   totalMatches: number;
   startTime: string;
   populated: boolean;

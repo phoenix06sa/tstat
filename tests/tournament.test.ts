@@ -17,7 +17,7 @@ import {
 import { buildPoolStandings } from '@/lib/tournament/standings';
 import { buildMatches, buildWorkAssignments } from '@/lib/tournament/matches';
 import { buildFinishRanges, buildBracketPaths, normalizePoolKey } from '@/lib/tournament/bracket-paths';
-import { buildActiveBracket, buildAllBracketViews } from '@/lib/tournament/active-bracket';
+import { buildActiveBracket, buildAllBracketViews, buildPlayoffPoolViews } from '@/lib/tournament/active-bracket';
 import { buildFinalStandings } from '@/lib/tournament/final-standings';
 import { computePoolScenarios } from '@/lib/tournament/scenarios';
 import { buildScheduleIcs, formatScheduleForChat } from '@/lib/tournament/schedule-export';
@@ -974,4 +974,52 @@ test('Tour of Texas Warm Up shape: external Loser-of-XBrkt seeds build full tree
   const layout = computeBracketTreeLayout(silver.winnersRounds, silver.placementMatches);
   assert.equal(layout.nodes.length, 3);
   assert.equal(layout.connectors.length, 2);
+
+  // Round 2 Challenge Pools feed directly into Gold Bracket (1st-ChP1 vs 1st-ChP2)
+  const chPool1 = {
+    PlayType: 0,
+    FullName: 'Challenge Pool 1',
+    CompleteFullName: 'Round 2 Group 1 Challenge Pool 1',
+    ShortName: 'ChP1',
+    CompleteShortName: 'ChP1',
+    Courts: [{ Name: 'Court 1' }],
+    Teams: [
+      { TeamText: '1st-P1', TeamName: null, MatchesWon: 0, MatchesLost: 0, SetsWon: 0, SetsLost: 0 },
+      { TeamText: 'Loser of XBrkt#1M1', TeamName: null, MatchesWon: 0, MatchesLost: 0, SetsWon: 0, SetsLost: 0 },
+      { TeamText: 'Winner of XBrkt#3M1', TeamName: null, MatchesWon: 0, MatchesLost: 0, SetsWon: 0, SetsLost: 0 },
+    ],
+  };
+  const chPool2 = {
+    PlayType: 0,
+    FullName: 'Challenge Pool 2',
+    CompleteFullName: 'Round 2 Group 1 Challenge Pool 2',
+    ShortName: 'ChP2',
+    CompleteShortName: 'ChP2',
+    Courts: [{ Name: 'Court 2' }],
+    Teams: [
+      { TeamText: 'Winner of XBrkt#1M1', TeamName: null, MatchesWon: 0, MatchesLost: 0, SetsWon: 0, SetsLost: 0 },
+      { TeamText: 'Winner of XBrkt#2M1', TeamName: null, MatchesWon: 0, MatchesLost: 0, SetsWon: 0, SetsLost: 0 },
+      { TeamText: '2nd-P1', TeamName: null, MatchesWon: 0, MatchesLost: 0, SetsWon: 0, SetsLost: 0 },
+    ],
+  };
+  const poolViews = buildPlayoffPoolViews({
+    allDaysPlays: [{ date: '2027-01-03', plays: [chPool1, chPool2, silverPlay, goldPlay] }],
+    finalBrackets: [silverPlay, goldPlay],
+    teamCode: 'G15AUSEL1LS',
+  });
+  assert.ok(poolViews['Challenge Pool 1'], 'Challenge Pool 1 should be built for Brackets view');
+  assert.ok(poolViews['Challenge Pool 2'], 'Challenge Pool 2 should be built for Brackets view');
+
+  const groups = buildUnifiedBracketGroups({
+    bracketCards: [],
+    activeBracket: null,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    activeBrackets: { ...views, ...poolViews } as any,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } as any);
+  const goldGroup = groups.find(g => g.label === 'Gold');
+  assert.ok(goldGroup, 'Gold group should exist');
+  assert.equal(goldGroup.feederPools.length, 2, 'Gold group should include both Challenge Pools');
+  assert.equal(goldGroup.trees[0].view.winnersRounds[0].matches[0].resolvedTeam1, '1st · Challenge Pool 1');
+  assert.equal(goldGroup.trees[0].view.winnersRounds[0].matches[0].resolvedTeam2, '1st · Challenge Pool 2');
 });
