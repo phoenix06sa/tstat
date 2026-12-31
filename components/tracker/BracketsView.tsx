@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { TournamentData } from './types';
 import { BracketTree } from './BracketTree';
 import { BracketMatchList } from './BracketSection';
@@ -16,15 +16,7 @@ const ALL_TAB_ID = '__all__';
 export function BracketsView({ data }: { data: TournamentData }) {
   const groups = useMemo(() => buildUnifiedBracketGroups(data), [data]);
 
-  const defaultTab = useMemo(() => {
-    const ours = groups.find(g => g.isOurs && !g.isChallenge);
-    if (ours) return ours.id;
-    const predicted = groups.find(g => g.isPredicted && !g.isChallenge);
-    if (predicted) return predicted.id;
-    return groups[0]?.id || ALL_TAB_ID;
-  }, [groups]);
-
-  const [selectedId, setSelectedId] = useState(defaultTab);
+  const [selectedId, setSelectedId] = useState(ALL_TAB_ID);
   const [mode, setMode] = useState<'tree' | 'list'>('tree');
   const [expandedFeeders, setExpandedFeeders] = useState<Set<string>>(new Set());
 
@@ -36,11 +28,10 @@ export function BracketsView({ data }: { data: TournamentData }) {
       return next;
     });
 
-  useEffect(() => {
-    if (selectedId !== ALL_TAB_ID && !groups.some(g => g.id === selectedId)) {
-      setSelectedId(defaultTab);
-    }
-  }, [groups, selectedId, defaultTab]);
+  const activeSelectedId =
+    selectedId === ALL_TAB_ID || groups.some(g => g.id === selectedId)
+      ? selectedId
+      : ALL_TAB_ID;
 
   if (groups.length === 0) {
     return (
@@ -147,9 +138,9 @@ export function BracketsView({ data }: { data: TournamentData }) {
   };
 
   const visibleGroups =
-    selectedId === ALL_TAB_ID
+    activeSelectedId === ALL_TAB_ID
       ? groups.filter(g => !g.isChallenge)
-      : groups.filter(g => g.id === selectedId);
+      : groups.filter(g => g.id === activeSelectedId);
   const shownGroups = visibleGroups.length > 0 ? visibleGroups : groups;
 
   return (
@@ -192,7 +183,7 @@ export function BracketsView({ data }: { data: TournamentData }) {
             type="button"
             onClick={() => setSelectedId(ALL_TAB_ID)}
             className={`px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap border transition-all shrink-0 ${
-              selectedId === ALL_TAB_ID
+              activeSelectedId === ALL_TAB_ID
                 ? 'bg-accent text-white border-accent shadow-xs'
                 : 'bg-panel text-fg border-line hover:bg-panel-2'
             }`}
@@ -200,7 +191,7 @@ export function BracketsView({ data }: { data: TournamentData }) {
             All Brackets
           </button>
           {groups.map(g => {
-            const active = selectedId === g.id;
+            const active = activeSelectedId === g.id;
             return (
               <button
                 key={g.id}
@@ -226,7 +217,7 @@ export function BracketsView({ data }: { data: TournamentData }) {
 
       {/* Render selected unified tier or all division tiers stacked */}
       <div className="space-y-6">
-        {shownGroups.map(g => renderGroup(g, selectedId === ALL_TAB_ID && shownGroups.length > 1))}
+        {shownGroups.map(g => renderGroup(g, activeSelectedId === ALL_TAB_ID && shownGroups.length > 1))}
       </div>
     </div>
   );
