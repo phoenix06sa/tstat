@@ -136,16 +136,46 @@ export function isRefinementBracket(play: any, seenTeams: Set<string>): boolean 
   return placementAnchor(play.FullName) !== null;
 }
 
+// Recognize universal medal-tier ordering so events where Round 2 Silver
+// appears before Round 3 Gold in the final day's plays array still rank
+// Gold above Silver above Bronze above Copper/Flight.
+function medalTierRank(name: string): number | null {
+  const n = (name || '').toLowerCase();
+  if (/\bgold\b/.test(n)) return 1;
+  if (/\bsilver\b/.test(n)) return 2;
+  if (/\bbronze\b/.test(n)) return 3;
+  if (/\bcopper\b/.test(n)) return 4;
+  if (/\bflight\b/.test(n)) return 5;
+  return null;
+}
+
 // Build bracket finish range map dynamically from the final day's bracket
-// plays. Ranges accumulate in play order: Gold 1-16, Silver 17-32, etc.
+// plays. Ranges accumulate in tier/play order: Gold 1-16, Silver 17-32, etc.
 // "Nth Place" brackets anchor at rank N (leaving a gap for any placements
 // decided without a final-day bracket).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function buildFinishRanges(finalBrackets: any[]): { bracketFinishRanges: FinishRangeMap; totalTeams: number } {
+  // When stepping-stone Challenge/Cross brackets happen on the same day as
+  // final division brackets (e.g. Sunday morning Challenge -> Sunday afternoon
+  // Gold/Silver), exclude the stepping-stone brackets from overall finish ranks.
+  const isSteppingStone = (name: string) => /\b(challenge|cross|crossover)\b/i.test(name || '');
+  const hasFinalDivisions = finalBrackets.some(b => !isSteppingStone(b.FullName));
+  const rankable = hasFinalDivisions
+    ? finalBrackets.filter(b => !isSteppingStone(b.FullName))
+    : finalBrackets;
+
+  // Stable-sort when two brackets both have explicit medal tiers (e.g. Gold
+  // listed after Silver because Gold is Round 3 and Silver is Round 2).
+  const ordered = rankable.map((b, idx) => ({ b, idx, tier: medalTierRank(b.FullName) }));
+  ordered.sort((a, b) => {
+    if (a.tier !== null && b.tier !== null && a.tier !== b.tier) return a.tier - b.tier;
+    return a.idx - b.idx;
+  });
+
   const bracketFinishRanges: FinishRangeMap = {};
   const seenTeams = new Set<string>();
   let rankOffset = 1;
-  for (const b of finalBrackets) {
+  for (const { b } of ordered) {
     if (isRefinementBracket(b, seenTeams)) continue;
     for (const n of rankedTeamNames(b)) seenTeams.add(n);
     const anchor = placementAnchor(b.FullName);

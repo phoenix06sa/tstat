@@ -92,7 +92,10 @@ function buildBracketViewFromPlay(bracketPlay: any, teamCode: string, bracketFin
             ? (() => { const sm = node.BottomSource.Match; return sm.FirstTeamWon ? (sm.FirstTeam?.Name || sm.FirstTeamText || t2name) : (sm.SecondTeam?.Name || sm.SecondTeamText || t2name); })()
             : t2name)
         : (m.SecondTeamText || t2name),
-      isWinnersSide: !t1name.includes('Loser') && !t2name.includes('Loser'),
+      source1: m.FirstTeamText || '',
+      source2: m.SecondTeamText || '',
+      isWinnersSide: !/\bLoser\s+of\s+Match\s+\d+\b/i.test(m.FirstTeamText || t1name)
+        && !/\bLoser\s+of\s+Match\s+\d+\b/i.test(m.SecondTeamText || t2name),
       topSourceId: node.TopSource?.Match?.MatchId || null,
       bottomSourceId: node.BottomSource?.Match?.MatchId || null,
       workTeam: m.WorkTeam?.Name || m.WorkTeamText || '',
@@ -132,12 +135,18 @@ function buildBracketViewFromPlay(bracketPlay: any, teamCode: string, bracketFin
     }
   }
 
-  // Build winners ladder (championship path): a match is on the pure
-  // winners path only if no ancestor feeds in a "Loser of..." reference
+  // Build winners ladder (championship path): a match is on the pure winners
+  // path only if no ancestor feeds in an INTERNAL "Loser of Match N" reference
+  // from this same bracket. External entry seeds like "Loser of XBrkt#3M1" or
+  // "Loser of R2G1ChBrkt#2M1" (from earlier Cross/Challenge brackets) are
+  // Round 1 entries into Silver/Bronze brackets, NOT internal consolation drops.
+  const isInternalLoserRef = (text: string): boolean =>
+    /\bLoser\s+of\s+Match\s+\d+\b/i.test(text || '');
+
   const isPureWinnersMatch = (mid: number): boolean => {
     const m = allMatches[mid];
     if (!m) return false;
-    if (m.team1.includes('Loser') || m.team2.includes('Loser')) return false;
+    if (isInternalLoserRef(m.source1 || m.team1) || isInternalLoserRef(m.source2 || m.team2)) return false;
     const topOk = !m.topSourceId || isPureWinnersMatch(m.topSourceId);
     const botOk = !m.bottomSourceId || isPureWinnersMatch(m.bottomSourceId);
     return topOk && botOk;

@@ -843,3 +843,135 @@ test('AES 2-set split matches: classified as tie/split (never loss) with point-r
   assert.match(chat, /\[Split 25-13, 20-25\]/);
   assert.doesNotMatch(chat, /\[L /);
 });
+
+test('Tour of Texas Warm Up shape: external Loser-of-XBrkt seeds build full tree and Gold ranks above Silver', () => {
+  // Round 2 Silver Bracket listed before Round 3 Gold Bracket, with external
+  // "Loser of XBrkt#..." seeds in Round 1 and internal "Loser of Match N" in Match 4.
+  const silverPlay = {
+    PlayType: 1,
+    FullName: 'Silver Bracket',
+    CompleteFullName: 'Round 2 Group 1 Silver Bracket',
+    ShortName: 'Sil',
+    CompleteShortName: 'Sil',
+    Courts: [{ Name: 'Court 1' }],
+    FutureRoundMatches: [
+      { RankText: '1 - Winner of Match 3' },
+      { RankText: '2 - Loser of Match 3' },
+      { RankText: '3 - Winner of Match 4' },
+      { RankText: '4 - Loser of Match 4' },
+    ],
+    Roots: [
+      {
+        Match: {
+          MatchId: -50529,
+          FullName: 'Match 3',
+          FirstTeamText: 'Winner of Match 1',
+          SecondTeamText: 'Winner of Match 2',
+          ScheduledStartDateTime: '2027-01-03T12:00:00',
+          HasScores: false,
+          Sets: [],
+        },
+        TopSource: {
+          Match: {
+            MatchId: -50530,
+            FullName: 'Match 1',
+            FirstTeamText: '3rd-P1',
+            SecondTeamText: 'Loser of XBrkt#3M1',
+            ScheduledStartDateTime: '2027-01-03T09:00:00',
+            HasScores: false,
+            Sets: [],
+          },
+          TopSource: null,
+          BottomSource: null,
+        },
+        BottomSource: {
+          Match: {
+            MatchId: -50531,
+            FullName: 'Match 2',
+            FirstTeamText: '4th-P1',
+            SecondTeamText: 'Loser of XBrkt#2M1',
+            ScheduledStartDateTime: '2027-01-03T09:00:00',
+            HasScores: false,
+            Sets: [],
+          },
+          TopSource: null,
+          BottomSource: null,
+        },
+      },
+      {
+        Match: {
+          MatchId: -50532,
+          FullName: 'Match 4',
+          FirstTeamText: 'Loser of Match 2',
+          SecondTeamText: 'Loser of Match 1',
+          ScheduledStartDateTime: '2027-01-03T12:00:00',
+          HasScores: false,
+          Sets: [],
+        },
+        TopSource: null,
+        BottomSource: null,
+      },
+    ],
+  };
+
+  const goldPlay = {
+    PlayType: 1,
+    FullName: 'Gold Bracket',
+    CompleteFullName: 'Round 3 Group 1 Gold Bracket',
+    ShortName: 'Gold',
+    CompleteShortName: 'Gold',
+    Courts: [{ Name: 'Court 1' }],
+    FutureRoundMatches: [
+      { RankText: '1 - Winner of Match 1' },
+      { RankText: '2 - Loser of Match 1' },
+    ],
+    Roots: [
+      {
+        Match: {
+          MatchId: -50539,
+          FullName: 'Match 1',
+          FirstTeamText: '1st-ChP1',
+          SecondTeamText: '1st-ChP2',
+          ScheduledStartDateTime: '2027-01-03T13:00:00',
+          HasScores: false,
+          Sets: [],
+        },
+        TopSource: null,
+        BottomSource: null,
+      },
+    ],
+  };
+
+  const challengePlay = {
+    PlayType: 1,
+    FullName: 'Challenge Bracket #1',
+    CompleteFullName: 'Round 2 Group 1 Challenge Bracket #1',
+    ShortName: 'R2G1ChBrkt#1',
+    CompleteShortName: 'R2G1ChBrkt#1',
+    Courts: [],
+    FutureRoundMatches: [{ RankText: '1 - TBD' }, { RankText: '2 - TBD' }],
+    Roots: [],
+  };
+
+  const { bracketFinishRanges } = buildFinishRanges([challengePlay, silverPlay, goldPlay]);
+  assert.deepEqual(bracketFinishRanges['Gold Bracket'], { best: 1, worst: 2 });
+  assert.deepEqual(bracketFinishRanges['Silver Bracket'], { best: 3, worst: 6 });
+  assert.equal(bracketFinishRanges['Challenge Bracket #1'], undefined, 'same-day Challenge stepping-stone should not claim overall finish ranks');
+
+  const views = buildAllBracketViews({
+    brackets: [{ play: silverPlay }, { play: goldPlay }],
+    teamCode: 'G15AUSEL1LS',
+    bracketFinishRanges,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  }) as Record<string, any>;
+
+  const silver = views['Silver Bracket'];
+  assert.equal(silver.winnersRounds.length, 2, 'Silver Bracket must build Semifinals -> Championship tree even with Loser of XBrkt# seeds');
+  assert.equal(silver.winnersRounds[0].matches.length, 2);
+  assert.equal(silver.winnersRounds[1].matches.length, 1);
+  assert.equal(silver.placementMatches.length, 1, 'Only internal 3rd-place Match 4 is a placement match');
+
+  const layout = computeBracketTreeLayout(silver.winnersRounds, silver.placementMatches);
+  assert.equal(layout.nodes.length, 3);
+  assert.equal(layout.connectors.length, 2);
+});
