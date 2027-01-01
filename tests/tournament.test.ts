@@ -1023,3 +1023,106 @@ test('Tour of Texas Warm Up shape: external Loser-of-XBrkt seeds build full tree
   assert.equal(goldGroup.trees[0].view.winnersRounds[0].matches[0].resolvedTeam1, '1st · Challenge Pool 1');
   assert.equal(goldGroup.trees[0].view.winnersRounds[0].matches[0].resolvedTeam2, '1st · Challenge Pool 2');
 });
+
+test('partial round-robin pool matches are tagged unscheduled and handled cleanly in exports', () => {
+  const current = [
+    {
+      Play: {
+        Type: 0,
+        FullName: 'Pool 2',
+        CompleteFullName: 'Round 1 Group 1 Pool 2',
+      },
+      PlayType: 0,
+      Matches: [
+        {
+          MatchId: -50227,
+          MatchFullName: 'Match 8',
+          FirstTeamId: -50951,
+          FirstTeamName: 'AJV 16 adidas',
+          SecondTeamId: -50939,
+          SecondTeamName: 'Austin Skyline 16 Royal',
+          HasScores: false,
+          Sets: [],
+          WorkTeamText: 'No Work Team',
+          Court: null,
+          ScheduledStartDateTime: null,
+        },
+        {
+          MatchId: -50229,
+          MatchFullName: 'Match 10',
+          FirstTeamId: -50951,
+          FirstTeamName: 'AJV 16 adidas',
+          SecondTeamId: -50949,
+          SecondTeamName: 'Heat 16 Black',
+          HasScores: false,
+          Sets: [],
+          WorkTeamText: 'AJV 16 Molten',
+          Court: { Name: 'RRSC Ct 3B' },
+          ScheduledStartDateTime: '2027-01-02T15:00:00',
+        },
+      ],
+    },
+    {
+      Play: {
+        Type: 1,
+        FullName: 'Gold Bracket',
+        CompleteFullName: 'Round 3 Group 1 Gold Bracket',
+      },
+      PlayType: 1,
+      Matches: [
+        {
+          MatchId: -50999,
+          MatchFullName: 'Final',
+          FirstTeamId: -50951,
+          FirstTeamName: 'AJV 16 adidas',
+          SecondTeamId: -50939,
+          SecondTeamName: 'Austin Skyline 16 Royal',
+          HasScores: false,
+          Sets: [],
+          WorkTeamText: '',
+          Court: null,
+          ScheduledStartDateTime: null,
+        },
+      ],
+    },
+  ];
+
+  const matches = buildMatches([], current, '-50951', {
+    '0:Pool 2': '2027-01-02',
+    '1:Gold Bracket': '2027-01-03',
+  });
+
+  const m10 = matches.find(m => m.matchName === 'Match 10')!;
+  const m8 = matches.find(m => m.matchName === 'Match 8')!;
+  const fin = matches.find(m => m.matchName === 'Final')!;
+
+  assert.equal(m10.unscheduled, undefined, 'scheduled pool match is not unscheduled');
+  assert.equal(m10.poolName, 'Round 1 Group 1 Pool 2');
+  assert.equal(m8.unscheduled, true, 'pool pairing with no time/court/scores is tagged unscheduled');
+  assert.equal(m8.poolName, 'Round 1 Group 1 Pool 2');
+  assert.equal(fin.unscheduled, undefined, 'unscheduled bracket final is NOT tagged as an unscheduled pool pairing');
+
+  const fakeData = {
+    team: 'AJV 16 adidas',
+    teamCode: 'G16AJVBA1LS',
+    teamId: '-50951',
+    event: '2027 Tour of Texas Warm Up',
+    venue: 'RRSC',
+    dates: 'Jan 2, 2027 - Jan 3, 2027',
+    division: '16 Open',
+    poolName: 'Round 1 Group 1 Pool 2',
+    poolCourt: 'RRSC Ct 4A · RRSC Ct 3B',
+    matches: [m10, m8],
+    workAssignments: [],
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } as any;
+
+  const chat = formatScheduleForChat(fakeData, 'https://tstat.netlify.app');
+  assert.ok(chat.includes('3:00 PM — vs Heat 16 Black (RRSC Ct 3B)'), 'scheduled match appears in day list');
+  assert.ok(chat.includes('Not scheduled in AES:\n• vs Austin Skyline 16 Royal (no time/court assigned)'), 'unscheduled pool pairing is grouped separately in chat');
+  assert.ok(!chat.includes('Time TBA — vs Austin Skyline 16 Royal'), 'unscheduled pool pairing is not mixed into day timeline');
+
+  const ics = buildScheduleIcs(fakeData, 'https://tstat.netlify.app');
+  assert.ok(ics.includes('SUMMARY:AJV 16 adidas vs Heat 16 Black'), 'scheduled match is included in ICS');
+  assert.ok(!ics.includes('Austin Skyline 16 Royal'), 'unscheduled pool pairing is excluded from ICS');
+});

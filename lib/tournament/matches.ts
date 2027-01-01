@@ -34,6 +34,8 @@ export interface TeamMatch {
   weWon: boolean | null;
   outcome: MatchOutcome;
   isPoolPlay: boolean;
+  poolName?: string;
+  unscheduled?: boolean;
   timestamp: number;
 }
 
@@ -54,7 +56,7 @@ export function buildMatches(past: any, current: any, teamId: string, playDates:
   const seenMatchIds = new Set<number>();
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const addMatch = (m: any, playType: number, iFirst: boolean, playName: string) => {
+  const addMatch = (m: any, playType: number, iFirst: boolean, playName: string, completePlayName = '') => {
     const matchId = m.MatchId || m.matchId;
     if (seenMatchIds.has(matchId)) return;
     seenMatchIds.add(matchId);
@@ -82,6 +84,7 @@ export function buildMatches(past: any, current: any, teamId: string, playDates:
     const weWon = outcome === 'win' ? true : outcome === 'loss' ? false : null;
     const sched = m.ScheduledStartDateTime && !m.ScheduledStartDateTime.startsWith('0001-') ? m.ScheduledStartDateTime : '';
     const playDay = sched ? '' : (playDates[`${playType}:${playName}`] || playDates[playName] || '');
+    const unscheduled = playType === 0 && !sched && !m.Court?.Name && !m.HasScores;
     matches.push({
       matchName: m.MatchFullName,
       time: fmtTime(sched),
@@ -95,6 +98,8 @@ export function buildMatches(past: any, current: any, teamId: string, playDates:
       weWon,
       outcome,
       isPoolPlay: playType === 0,
+      ...(playType === 0 && (completePlayName || playName) ? { poolName: completePlayName || playName } : {}),
+      ...(unscheduled ? { unscheduled: true } : {}),
       // Unscheduled matches sort to the end of their play's day (a final
       // follows the semis), or to the very end if the day is unknown too
       timestamp: sched ? new Date(sched).getTime()
@@ -110,7 +115,7 @@ export function buildMatches(past: any, current: any, teamId: string, playDates:
       if (!m) continue;
       const playType = block.Play?.Type ?? block.PlayType ?? 0;
       const iFirst = m.FirstTeamId === Number(teamId);
-      addMatch(m, playType, iFirst, block.Play?.FullName || '');
+      addMatch(m, playType, iFirst, block.Play?.FullName || '', block.Play?.CompleteFullName || '');
     }
   }
 
@@ -120,7 +125,7 @@ export function buildMatches(past: any, current: any, teamId: string, playDates:
       const playType = block.Play?.Type ?? 0;
       for (const m of (block.Matches || [])) {
         const iFirst = m.FirstTeamId === Number(teamId);
-        addMatch(m, playType, iFirst, block.Play?.FullName || '');
+        addMatch(m, playType, iFirst, block.Play?.FullName || '', block.Play?.CompleteFullName || '');
       }
     }
   }

@@ -5,6 +5,7 @@ import { computePoolScenarios } from '@/lib/tournament/scenarios';
 
 export function ScenarioModal({ pool, onClose }: { pool: PoolInfo; onClose: () => void }) {
   const s = computePoolScenarios(pool.poolName, pool.standings);
+  const isPartialPool = (pool.scheduledMatchCount ?? 0) > 0 && (pool.unscheduledMatchCount ?? 0) > 0;
   return (
     <div className="fixed inset-0 z-50 bg-[#17233b]/50 flex items-end sm:items-center justify-center sm:p-4" onClick={onClose}>
       <div className="bg-panel border border-line rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[88vh] overflow-y-auto shadow-2xl" onClick={e => e.stopPropagation()}>
@@ -25,6 +26,12 @@ export function ScenarioModal({ pool, onClose }: { pool: PoolInfo; onClose: () =
               </div>
             )}
           </div>
+
+          {isPartialPool && (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-xs text-amber-950 leading-relaxed">
+              <span className="font-semibold">Partial pool play:</span> AES has {pool.scheduledMatchCount} scheduled match{pool.scheduledMatchCount === 1 ? '' : 'es'} for {s.teamName} ({pool.unscheduledMatchCount} unscheduled). The scenarios below assume a standard {s.matchesEach}-match round-robin, so treat them as a rough guide.
+            </div>
+          )}
 
           {s.statusBanner && (
             <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-xs font-medium text-emerald-800">

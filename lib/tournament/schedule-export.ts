@@ -40,7 +40,16 @@ export function formatScheduleForChat(data: TournamentData, shareUrl: string): s
     lines.push(`Pool: ${[data.poolName, data.poolCourt].filter(Boolean).join(' · ')}`);
   }
 
-  const items = buildChronologicalItems(data);
+  const allItems = buildChronologicalItems(data);
+  const hasAnyScheduled = allItems.some(i => i.kind === 'work' || !(i.match.isPoolPlay && i.match.unscheduled));
+  const items = hasAnyScheduled
+    ? allItems.filter(i => i.kind === 'work' || !(i.match.isPoolPlay && i.match.unscheduled))
+    : allItems;
+  const unscheduledPool = hasAnyScheduled
+    ? allItems.filter((i): i is Extract<ScheduleItem, { kind: 'match' }> =>
+        i.kind === 'match' && !!(i.match.isPoolPlay && i.match.unscheduled)
+      )
+    : [];
   const byDate = new Map<string, ScheduleItem[]>();
   for (const item of items) {
     if (!byDate.has(item.date)) byDate.set(item.date, []);
@@ -72,6 +81,15 @@ export function formatScheduleForChat(data: TournamentData, shareUrl: string): s
     }
   }
 
+  if (unscheduledPool.length > 0) {
+    lines.push('');
+    lines.push('Not scheduled in AES:');
+    for (const item of unscheduledPool) {
+      const opp = (item.match.opponent || '').trim() ? `vs ${item.match.opponent}` : 'Opponent TBD';
+      lines.push(`• ${opp} (no time/court assigned)`);
+    }
+  }
+
   if (shareUrl) {
     lines.push('');
     lines.push(`Live tracker: ${shareUrl}`);
@@ -91,7 +109,10 @@ function fmtIcsLocal(ts: number): string {
 
 export function buildScheduleIcs(data: TournamentData, shareUrl: string): string {
   const items = buildChronologicalItems(data).filter(
-    i => Number.isFinite(i.timestamp) && i.timestamp < Number.MAX_SAFE_INTEGER
+    i =>
+      Number.isFinite(i.timestamp) &&
+      i.timestamp < Number.MAX_SAFE_INTEGER &&
+      !(i.kind === 'match' && i.match.unscheduled)
   );
   const lines: string[] = [
     'BEGIN:VCALENDAR',

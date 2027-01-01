@@ -123,8 +123,10 @@ export function PoolDaysSection({ data, part, onScenario }: {
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1 flex-wrap">
               <span className="text-xs text-muted font-mono">{m.matchName}</span>
-              <span className="text-xs text-fg font-mono font-medium tnum">{m.time}</span>
-              <span className="text-xs text-muted">{m.court}</span>
+              {m.time
+                ? <span className="text-xs text-fg font-mono font-medium tnum">{m.time}</span>
+                : m.unscheduled && <span className="text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200 px-1.5 py-0.5 rounded-md">Time TBA</span>}
+              {m.court && <span className="text-xs text-muted">{m.court}</span>}
               {m.isPoolPlay && <span className="text-[11px] font-medium bg-[#edf3fc] text-accent-hi border border-accent/20 px-1.5 py-0.5 rounded-md">Pool</span>}
               {!m.isPoolPlay && <span className="text-[11px] font-medium bg-violet-50 text-violet-700 border border-violet-200 px-1.5 py-0.5 rounded-md">Bracket</span>}
             </div>
@@ -144,12 +146,42 @@ export function PoolDaysSection({ data, part, onScenario }: {
             </div>
           )}
         </div>
-        {m.workTeam && <div className="mt-2.5 text-xs text-muted border-t border-line pt-2">Work: {m.workTeam}</div>}
+        {m.workTeam && m.workTeam !== 'No Work Team' && (
+          <div className="mt-2.5 text-xs text-muted border-t border-line pt-2">Work: {m.workTeam}</div>
+        )}
       </div>
     );
   };
 
-  const standingsTable = (pool: PoolInfo, dl: { weekday: string; full: string }, showDivider: boolean) => (
+  const unscheduledMatchCard = (m: PoolMatch, i: number) => {
+    const oppCode = clubTeamCode(m.opponentCode);
+    return (
+      <div key={`unsched-${i}`} className="rounded-xl border border-dashed border-line bg-ink/50 px-4 py-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+              <span className="text-xs text-faint font-mono">{m.matchName}</span>
+              <span className="text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200 px-1.5 py-0.5 rounded-md">
+                Not scheduled
+              </span>
+            </div>
+            {(m.opponent || '').trim() ? (
+              <div className="text-sm font-medium text-muted">
+                vs {m.opponent}
+                {oppCode && <span className="ml-1.5 text-[11px] font-mono font-normal text-faint">{oppCode}</span>}
+              </div>
+            ) : (
+              <div className="text-sm italic text-faint">Opponent TBD</div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const standingsTable = (pool: PoolInfo, dl: { weekday: string; full: string }, showDivider: boolean) => {
+    const isPartialPool = (pool.scheduledMatchCount ?? 0) > 0 && (pool.unscheduledMatchCount ?? 0) > 0;
+    return (
     <div className="space-y-3">
       <SectionHeader
         emoji="📊"
@@ -158,6 +190,14 @@ export function PoolDaysSection({ data, part, onScenario }: {
         meta={dl.full || undefined}
         divider={showDivider}
       />
+      {isPartialPool && (
+        <div className="bg-amber-50/80 border border-amber-200 rounded-xl px-3.5 py-2.5 text-xs text-amber-950 leading-relaxed">
+          <span className="font-semibold">Partial pool play:</span>{' '}
+          {pool.standings.length} teams in this pool — {data.team || 'your team'} has{' '}
+          <span className="font-semibold">{pool.scheduledMatchCount} scheduled match{pool.scheduledMatchCount === 1 ? '' : 'es'}</span>{' '}
+          ({pool.unscheduledMatchCount} pool pairing{pool.unscheduledMatchCount === 1 ? ' is' : 's are'} not scheduled in AES).
+        </div>
+      )}
       <div className="panel overflow-x-auto">
         {pool.standings.some(s => s.isUs) && (
           <div className="px-4 py-2.5 border-b border-line bg-ink/50 flex items-center justify-between gap-2">
@@ -211,7 +251,8 @@ export function PoolDaysSection({ data, part, onScenario }: {
         </table>
       </div>
     </div>
-  );
+    );
+  };
 
   const poolsSorted = [...pools].sort((a, b) => dateKey(a.date) - dateKey(b.date));
   const sortedDates = Object.keys(entriesByDate).sort((a, b) => dateKey(a) - dateKey(b));
@@ -232,7 +273,14 @@ export function PoolDaysSection({ data, part, onScenario }: {
   }
   const matchGroup = (d: string) => {
     const ddl = splitDateLabel(d, year);
-    const hasWork = entriesByDate[d].some(e => e.kind === 'work');
+    const allEntries = entriesByDate[d];
+    const scheduledEntries = allEntries.filter(e => e.kind === 'work' || !(e.match.isPoolPlay && e.match.unscheduled));
+    const unscheduledMatches = allEntries
+      .filter((e): e is { kind: 'match'; timestamp: number; match: PoolMatch } => e.kind === 'match' && !!(e.match.isPoolPlay && e.match.unscheduled))
+      .map(e => e.match);
+    const splitUnscheduled = scheduledEntries.length > 0 && unscheduledMatches.length > 0;
+    const primaryEntries = splitUnscheduled ? scheduledEntries : allEntries;
+    const hasWork = primaryEntries.some(e => e.kind === 'work');
     return (
       <div key={d} className="space-y-3">
         <SectionHeader
@@ -242,8 +290,21 @@ export function PoolDaysSection({ data, part, onScenario }: {
           meta={ddl.full || d || undefined}
           divider
         />
-        {entriesByDate[d].map((entry, i) =>
+        {primaryEntries.map((entry, i) =>
           entry.kind === 'match' ? matchCard(entry.match, i) : workCard(entry.work, `work-${i}`)
+        )}
+        {splitUnscheduled && (
+          <div className="pt-2 space-y-2">
+            <div className="px-1">
+              <div className="text-xs font-semibold text-muted uppercase tracking-wide">
+                Not Scheduled in AES ({unscheduledMatches.length})
+              </div>
+              <div className="text-xs text-faint">
+                Listed in this pool, but no time or court is assigned
+              </div>
+            </div>
+            {unscheduledMatches.map((m, i) => unscheduledMatchCard(m, i))}
+          </div>
         )}
       </div>
     );

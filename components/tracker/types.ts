@@ -20,6 +20,8 @@ export interface PoolMatch {
   weWon: boolean | null;
   outcome?: MatchOutcome;
   isPoolPlay: boolean;
+  poolName?: string;
+  unscheduled?: boolean;
   timestamp?: number;
 }
 
@@ -182,6 +184,8 @@ export interface PoolInfo {
   poolCourt: string;
   date: string;
   standings: Standing[];
+  scheduledMatchCount?: number;
+  unscheduledMatchCount?: number;
 }
 
 export interface FinalStandingRow {

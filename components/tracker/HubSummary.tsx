@@ -86,8 +86,9 @@ export function HubSummary({
   const totalT = scoredMatches.filter(m => matchOutcome(m) === 'tie').length;
   const recordLabel = totalT > 0 ? `${totalW}W–${totalL}L–${totalT}T` : `${totalW}W–${totalL}L`;
 
+  const hasAnyScheduled = data.matches.some(m => !(m.isPoolPlay && m.unscheduled));
   const upcomingMatches = data.matches
-    .filter(m => !m.hasScores)
+    .filter(m => !m.hasScores && (!hasAnyScheduled || !(m.isPoolPlay && m.unscheduled)))
     .sort((a, b) => (a.timestamp ?? Number.MAX_SAFE_INTEGER) - (b.timestamp ?? Number.MAX_SAFE_INTEGER));
   const upcomingWork = [...data.workAssignments]
     .sort((a, b) => (a.timestamp ?? Number.MAX_SAFE_INTEGER) - (b.timestamp ?? Number.MAX_SAFE_INTEGER));

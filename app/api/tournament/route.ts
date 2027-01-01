@@ -154,15 +154,6 @@ export async function GET(req: Request) {
     const rawTeams: any[] = ourPool?.Teams || [];
     const poolStandings = rawTeams.length > 0 ? buildPoolStandings(rawTeams, teamCode) : [];
 
-    // One standings table per pool we played in (re-pooling tournaments
-    // have more than one)
-    const pools = ourPools.map(({ pool, day }) => ({
-      poolName: pool.CompleteFullName || pool.FullName,
-      poolCourt: pool.Courts?.[0]?.Name || '',
-      date: fmtDate(day),
-      standings: buildPoolStandings(pool.Teams || [], teamCode),
-    }));
-
     // Map each play name to the day it occurs on — date fallback for
     // matches AES leaves unscheduled (e.g. a final that follows the semis).
     // Key by PlayType + FullName so a Saturday pool and Sunday bracket sharing
@@ -179,6 +170,33 @@ export async function GET(req: Request) {
 
     const matches = buildMatches(past, current, TEAM_ID, playDates);
     const workAssignments = buildWorkAssignments(work);
+
+    // One standings table per pool we played in (re-pooling tournaments
+    // have more than one). Join all courts assigned to the pool so multi-court
+    // pools (e.g. 7-team pools split across 2 courts) show every court.
+    const formatPoolCourts = (p: { Courts?: { Name?: string }[] } | null): string =>
+      (p?.Courts || []).map(c => c?.Name).filter(Boolean).join(' · ');
+
+    const pools = ourPools.map(({ pool, day }) => {
+      const fullName = pool.CompleteFullName || pool.FullName;
+      const shortName = pool.FullName || '';
+      const poolMatches = matches.filter(m =>
+        m.isPoolPlay && (
+          (m.poolName && (m.poolName === fullName || m.poolName === shortName)) ||
+          (!m.poolName && ourPools.length === 1)
+        )
+      );
+      const unscheduledMatchCount = poolMatches.filter(m => m.unscheduled).length;
+      const scheduledMatchCount = poolMatches.length - unscheduledMatchCount;
+      return {
+        poolName: fullName,
+        poolCourt: formatPoolCourts(pool),
+        date: fmtDate(day),
+        standings: buildPoolStandings(pool.Teams || [], teamCode),
+        scheduledMatchCount,
+        unscheduledMatchCount,
+      };
+    });
 
     // Predictions seed from the team's LATEST pool — in re-pooling events the
     // final brackets are seeded off the last round, and pool identities are
@@ -245,7 +263,7 @@ export async function GET(req: Request) {
       division: divisionName,
       fetchedAt: new Date().toISOString(),
       poolName: ourPool ? (ourPool.CompleteFullName || ourPool.FullName) : (ourStartBracket?.play?.CompleteFullName || ourStartBracket?.play?.FullName || ''),
-      poolCourt: ourPool ? (ourPool.Courts?.[0]?.Name || '') : (ourStartBracket?.play?.Courts?.[0]?.Name || ''),
+      poolCourt: ourPool ? formatPoolCourts(ourPool) : formatPoolCourts(ourStartBracket?.play || null),
       poolStandings,
       pools,
       matches,
